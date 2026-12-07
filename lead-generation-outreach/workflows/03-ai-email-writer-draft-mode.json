@@ -1,0 +1,478 @@
+{
+  "name": "Email Writer (draft mode)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "65611169-b73f-4b9d-8f25-21c5711751be",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        912,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Leads"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultName": "Leads"
+        },
+        "options": {}
+      },
+      "id": "a266f4d8-77cc-48dc-8f7d-d1e57f703aab",
+      "name": "Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1136,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== EDIT THESE =====\nconst CONFIG = {\n  sender_name: 'Morohunkeji John',\n  brand: '',\n  default_language: 'English',\n  allow_generic_inbox: true,\n  allow_free_mail_uk: true,\n  offer: 'AI voice agents that answer phone calls for small businesses. This email is NOT a sales pitch: its only goal is to start a conversation and earn a short reply. Describe what an agent could do as an idea, never as a known fact about this business.',\n  proofs: [\n    'None to state. Do not claim any past work, platforms, clients or results.'\n  ],\n  sender_note: '',\n  footer: '',\n  batch_size: 40\n};\n// =======================\n\nconst STOP = ['praxis', 'rezeption', 'empfang', 'termin', 'termine', 'info', 'kontakt', 'mail', 'email', 'kanzlei', 'buero', 'office', 'team', 'zahnarzt', 'anwalt', 'mitte', 'charlottenburg', 'berlin', 'prenzlauerberg', 'medizin', 'produkte', 'service', 'support', 'bewerbung', 'karriere', 'jobs', 'recht', 'fa', 'marketing', 'presse', 'verwaltung', 'abrechnung', 'labor', 'nrezeption', 'npraxis', 'bp', 'hr', 'sekretariat', 'anmeldung', 'zentrale', 'reception', 'enquiries', 'enquiry', 'bookings', 'booking', 'appointments', 'hello', 'admin', 'sales', 'accounts', 'peckham', 'london', 'recruitment', 'facilities', 'dataprotection', 'lettings', 'careers', 'privacy', 'gdpr'];\nconst LOCATION = ['dulwich', 'camberwell', 'peckham', 'brixton', 'nunhead', 'elephant', 'castle', 'lewisham', 'greenwich', 'bermondsey', 'clapham', 'streatham', 'hackney', 'islington', 'southwark', 'london', 'berlin', 'hamburg', 'munich', 'muenchen', 'koeln', 'cologne', 'frankfurt', 'mitte', 'charlottenburg', 'kreuzberg', 'friedrichshain', 'schoeneberg', 'steglitz', 'wilmersdorf', 'pankow', 'neukoelln', 'forest', 'hill', 'sydenham', 'catford', 'deptford', 'walworth', 'kennington', 'vauxhall', 'waterloo'];\nconst BLOCK_LOCAL = ['recruitment', 'recruiting', 'careers', 'jobs', 'hr', 'dataprotection', 'privacy', 'gdpr', 'marketing', 'press', 'presse', 'facilities', 'accounts', 'accounting', 'billing', 'payroll', 'complaints', 'feedback', 'noreply', 'no-reply', 'webmaster', 'submit', 'unsubscribe', 'datenschutz', 'karriere', 'bewerbung', 'abuse', 'postmaster'];\nconst PREFER = ['info', 'hello', 'hallo', 'contact', 'kontakt', 'enquiries', 'enquiry', 'office', 'admin', 'reception', 'bookings', 'booking', 'appointments', 'appointment', 'mail', 'post', 'praxis', 'kanzlei', 'team', 'sales', 'lettings', 'service', 'support'];\nconst FREEMAIL = /@(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|icloud|aol|gmx|web|t-online|proton|protonmail)[.]/i;\nconst CHAIN = /(kfh|foxtons|hunters|dexters|acorn|barnardmarcus|mydentist|colosseumdental|dentistryforyou|bupa|specsavers|vets4pets|petsathome|savills|knightfrank|countrywide|connells|haart|yourmove|purplebricks|nhs|portmandental|smilepod|123dentist|oasisdental|pdsdental|rac|halfords|kwikfit|natwest)/i;\n\nfunction isPersonal(e, name, area, city) {\n  const local = e.split('@')[0].toLowerCase();\n  const parts = local.split(/[._-]/).filter(Boolean);\n  for (const p of parts) { if (STOP.indexOf(p) > -1) return false; }\n  if (parts.length === 2 && /^[a-zäöüß]+$/.test(parts[0]) && /^[a-zäöüß]{2,}$/.test(parts[1])) {\n    if (LOCATION.indexOf(parts[0]) > -1 || LOCATION.indexOf(parts[1]) > -1) return false;\n    return true;\n  }\n  if (parts.length === 1 && parts[0].length >= 4 && String(name || '').toLowerCase().indexOf(parts[0]) > -1) {\n    const extra = (String(area || '') + ' ' + String(city || '')).toLowerCase().split(/[ ,]+/);\n    if (LOCATION.indexOf(parts[0]) > -1 || extra.indexOf(parts[0]) > -1) return false;\n    return true;\n  }\n  return false;\n}\nfunction cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }\nconst STATES2 = ['al','ak','az','ar','ca','co','ct','de','fl','ga','hi','id','il','in','ia','ks','ky','la','me','md','ma','mi','mn','ms','mo','mt','ne','nv','nh','nj','nm','ny','nc','nd','oh','ok','or','pa','ri','sc','sd','tn','tx','ut','vt','va','wa','wv','wi','wy','dc','uk','us'];\nconst FIRST = 'abraham,adam,adrian,alan,albert,alex,alexander,andrew,anthony,antonio,arthur,benjamin,bradley,brandon,brian,bruce,bryan,carlos,charles,chris,christopher,colin,craig,daniel,darren,david,dennis,derek,donald,douglas,dustin,dylan,edward,eric,ethan,frank,gary,george,gerald,gregory,harold,harry,henry,howard,hugh,jacob,james,jason,jeffrey,jeremy,jerry,jesse,joel,john,johnny,jonathan,jose,joseph,joshua,juan,julian,justin,keith,kenneth,kevin,kyle,larry,lawrence,luis,luke,marcelo,marco,marcus,mario,mark,martin,matthew,michael,miguel,nathan,nicholas,noah,oliver,oscar,patrick,paul,pedro,peter,philip,ralph,randy,raymond,richard,robert,roger,ronald,russell,ryan,samuel,scott,sean,sergio,shawn,stephen,steve,steven,terry,thomas,timothy,todd,tony,travis,vince,vincent,walter,wayne,william,zachary,alice,alicia,allison,amanda,andrea,angela,anna,ashley,barbara,brenda,brittany,carla,caroline,catherine,cheryl,christina,christine,cindy,claire,colleen,crystal,cynthia,danielle,deborah,denise,diana,diane,donna,dorothy,elena,elizabeth,ellen,emily,emma,erica,gloria,grace,heather,heidi,helen,holly,irene,isabel,jackie,janet,jasmine,jennifer,jessica,joanna,julia,julie,karen,kate,katherine,kathleen,katie,kimberly,kristen,kristin,laura,lauren,linda,lisa,lucy,margaret,maria,marie,marilyn,martha,megan,melanie,melissa,michelle,monica,nancy,natalie,nicole,olivia,pamela,patricia,paula,rachel,rebecca,renee,sandra,sarah,sharon,sheila,shirley,sofia,sophia,stephanie,susan,suzanne,tammy,tanya,teresa,tiffany,valerie,vanessa,veronica,victoria,wendy,yvonne,jack,jake,josh,matt,mike,nick,rick,rob,tim,tom,zach,leon,ian,jon,eddie,patti,tommy,courtney,trish,angie,jenn,brett,jordan,ivonne,andy,bill,billy,bobby,carl,casey,cliff,dale,danny,doug,ed,felix,fred,gabe,gene,glenn,greg,jeff,jim,joe,kurt,lance,lenny,leo,lou,marty,max,nate,neil,norm,pat,phil,ray,reggie,rod,ron,ross,roy,sal,stan,ted,tyler,vic,zack,alexis,amber,amy,ann,anne,beth,betty,bonnie,brooke,carol,carrie,cathy,chelsea,debbie,ellie,gail,gwen,hannah,jan,jill,joan,jodi,judy,kari,kay,kim,kris,lana,lena,liz,lori,lynn,mandy,marcy,maya,meg,mia,molly,nora,pam,peggy,penny,polly,rita,ruth,sally,sandy,sara,tara,tina,tracy,val,vera,vicki,abe,aaron,alec,alejandro,ali,andre,angel,barry,ben,bernard,blake,bob,brad,brent,caleb,cameron,chad,chuck,clay,cody,corey,curtis,dan,dave,dirk,don,duane,earl,elliot,emilio,enrique,eugene,evan,francisco,garrett,gil,gordon,grant,guy,hank,hector,herb,ivan,jared,jay,jerome,jesus,jimmy,joey,jorge,kent,kirk,landon,levi,logan,mason,mel,nolan,omar,owen,pablo,rafael,ramon,randall,raul,ricardo,rodney,rudy,shane,simon,spencer,stuart,abigail,alana,alexa,alyssa,amelia,ana,anita,april,audrey,bailey,beverly,bianca,bridget,camille,candace,carmen,cassie,charlotte,clara,connie,dana,darlene,deanna,dina,doris,edith,eileen,elaine,eliza,erika,esther,felicia,fiona,frances,gabriela,gabrielle,haley,hilary,ingrid,jacqueline,jade,jamie,janice,jenna,jessie,joyce,juanita,june,kara,karla,katrina,kayla,kendra,kerry,krista,kristy,laurie,leah,leslie,lillian,lindsay,lorraine,madeline,marcia,marissa,melinda,miranda,monique,naomi,nina,paige,patrice,priscilla,rhonda,robyn,rosa,sabrina,samantha,shannon,shelley,stacey,staci,tamara,tasha,terri,theresa,tonya,traci,vivian,whitney,yolanda,zoe'.split(',');\nfunction nameFromEmail(e, bizName) {\n  const parts = e.split('@')[0].toLowerCase().split(/[._-]/).filter(Boolean);\n  if (parts.length === 1 && FIRST.indexOf(parts[0]) > -1) { return { first: cap(parts[0]), full: cap(parts[0]), single: true }; }\n  const biz = String(bizName || '').toLowerCase().replace(/[^a-z0-9äöüß]+/g, '');\n  if (e.split('@')[0].indexOf('-') > -1 && parts.length === 2 && FIRST.indexOf(parts[0]) < 0) { return null; }\n  if (parts.length === 2 && biz.indexOf(parts[1]) > -1 && FIRST.indexOf(parts[0]) < 0) { return null; }\n  if (parts.length === 2 && (STATES2.indexOf(parts[1]) > -1 || (biz.indexOf(parts[0]) > -1 && biz.indexOf(parts[1]) < 0))) { return null; }\n  if (parts.length === 2 && /^[a-zäöüß]{3,9}$/.test(parts[0]) && /^[a-zäöüß]{2,}$/.test(parts[1]) && /[aeiouyäöü]/.test(parts[0]) && /[aeiouyäöü]/.test(parts[1]) && STOP.indexOf(parts[0]) < 0 && LOCATION.indexOf(parts[0]) < 0 && FIRST.indexOf(parts[0]) > -1) {\n    return { first: cap(parts[0]), full: cap(parts[0]) + ' ' + cap(parts[1]) };\n  }\n  return null;\n}\nconst BAD = /you@email[.]com|example[.]com|domain[.]com|sentry|wixpress|yourname|(^|[^a-z])(john[._]?(smith|doe)|jane[._]?(smith|doe)|jdoe|firstname[._]?lastname)@|user@|@email[.]|[.]com[.]com$|[.](png|jpe?g|gif|svg|webp)$/i;\nfunction firstValidEmail(s) {\n  const parts = String(s || '').split(/[,; ]+/).map(function (x) { return x.trim(); }).filter(Boolean);\n  for (const p of parts) {\n    if (/^[^@ ]+@[^@ ]+[.][a-z]{2,}$/i.test(p) && !BAD.test(p)) return p.toLowerCase();\n  }\n  return '';\n}\nfunction blockedLocal(local) {\n  const parts = local.split(/[._-]/);\n  for (const p of parts) { if (BLOCK_LOCAL.indexOf(p) > -1) return true; }\n  return false;\n}\nfunction skipFree(v, isUK) {\n  return isUK && !CONFIG.allow_free_mail_uk && FREEMAIL.test(v);\n}\nfunction bestShared(r, isUK) {\n  const all = (String(r.generic_emails || '') + ',' + String(r.emails || '')).split(/[,; ]+/);\n  const ok = [];\n  for (const e of all) {\n    const v = firstValidEmail(e);\n    if (!v || ok.indexOf(v) > -1) continue;\n    if (blockedLocal(v.split('@')[0])) continue;\n    if (skipFree(v, isUK)) continue;\n    ok.push(v);\n  }\n  if (!ok.length) return '';\n  ok.sort(function (a, b) {\n    const ia = PREFER.indexOf(a.split('@')[0]);\n    const ib = PREFER.indexOf(b.split('@')[0]);\n    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);\n  });\n  return ok[0];\n}\nconst domainOf = function (w) { return String(w || '').replace(/^https?:[/][/]/i, '').replace(/^www[.]/i, '').replace(/[/].*$/, '').toLowerCase(); };\nconst isYes = function (v) { return v === true || /^(yes|true|1)$/i.test(String(v)); };\nfunction isIndependent(r) {\n  if (isYes(r.multi_location)) return false;\n  if (CHAIN.test(domainOf(r.website))) return false;\n  return true;\n}\n\nconst rows = $input.all().map(function (i) { return i.json; });\nconst doneSites = {};\nfor (const r of rows) { if (String(r.email_status || '').trim()) doneSites[domainOf(r.website)] = true; }\n\nconst cands = [];\nfor (const r of rows) {\n  if (String(r.email_status || '').trim()) continue;\n  const isUK = /united kingdom|^uk$|^gb$/i.test(String(r.country || ''));\n  const all = (String(r.personal_emails || '') + ',' + String(r.emails || '')).split(/[,; ]+/);\n  let to = '';\n  let kind = 'personal';\n  for (const e of all) {\n    const v = firstValidEmail(e);\n    if (v && isPersonal(v, r.name, r.area, r.city) && !skipFree(v, isUK)) { to = v; break; }\n  }\n  if (!to && CONFIG.allow_generic_inbox && isIndependent(r)) { to = bestShared(r, isUK); kind = 'shared'; }\n  if (!to) continue;\n  cands.push({ r: r, to: to, kind: kind });\n}\ncands.sort(function (a, b) {\n  if (a.kind !== b.kind) return a.kind === 'personal' ? -1 : 1;\n  return Number(b.r.score || 0) - Number(a.r.score || 0);\n});\n\nconst todo = [];\nconst batchSites = {};\nfor (const c of cands) {\n  const site = domainOf(c.r.website);\n  if (site && (doneSites[site] || batchSites[site])) continue;\n  batchSites[site] = true;\n  todo.push(c);\n}\n\nconst out = [];\nfor (const t of todo.slice(0, CONFIG.batch_size)) {\n  const r = t.r;\n  const lang = /germany|deutschland/i.test(String(r.country || '')) ? 'German' : CONFIG.default_language;\n  const german = /german|deutsch/i.test(lang);\n  let hint = t.kind === 'personal' ? nameFromEmail(t.to, r.name) : null;\n  if (hint && hint.single && german) { hint = null; }\n  let greeting;\n  if (t.kind === 'shared') {\n    greeting = german ? 'Guten Tag, liebes Team von [short business name],' : 'Hi [short business name] team,';\n  } else if (hint) {\n    greeting = german ? 'Guten Tag ' + hint.full + ',' : 'Hi ' + hint.first + ',';\n  } else {\n    greeting = german ? 'Guten Tag,' : 'Hi there,';\n  }\n  let h = 0;\n  const pid = String(r.place_id || '');\n  for (let k = 0; k < pid.length; k++) { h = (h * 31 + pid.charCodeAt(k)) % 997; }\n  const proof = CONFIG.proofs[h % CONFIG.proofs.length];\n  const loc = [r.area, r.city, r.country].filter(Boolean).join(', ') || 'not stated';\n  const role = String(r.hiring_role || '');\n  const medRole = /mfa|zfa|medizinische|zahnmedizinische/i.test(role);\n  const weakRole = /customer service|kundenservice|kundenberater/i.test(role);\n  const medBiz = /zahn|dental|arzt|praxis|physio|klinik|medizin|therap|tierarzt|dentist|clinic/i.test(String(r.name || '') + ' ' + String(r.category || '') + ' ' + String(r.niche || ''));\n  const hiringOk = role && !weakRole && !/[{};]|gspb|px/.test(String(r.hiring_evidence || '')) && (!medRole || medBiz);\n  const L = [];\n  L.push('SENDER: ' + CONFIG.sender_name + (CONFIG.brand ? ' from ' + CONFIG.brand : ''));\n  L.push('LANGUAGE: Write the whole email, including the greeting and subject, in ' + lang + ' only. Do not mix languages.');\n  L.push('START THE BODY WITH THIS GREETING' + (t.kind === 'shared' ? ' (replace the bracket with a short natural form of the business name)' : '') + ': ' + greeting);\n  L.push('WHAT I SELL: ' + CONFIG.offer);\n  L.push('MY RELEVANT PROOF: ' + proof);\n  L.push('');\n  L.push('PROSPECT FACTS (use only these):');\n  L.push('- Business name: ' + r.name);\n  L.push('- Type of business: ' + (r.category || r.niche || 'not stated'));\n  L.push('- Location: ' + loc);\n  if (r.rating && r.reviews) L.push('- Google rating: ' + r.rating + ' from ' + r.reviews + ' reviews');\n  if (r.website) L.push('- Website: ' + r.website);\n  if (hiringOk) L.push('- Their careers page shows an open role related to front desk or customer contact: ' + role);\n  if (isYes(r.lead_gen_cta)) L.push('- They actively invite enquiries on their website (quote, consultation or contact-form calls to action)');\n  if (isYes(r.appointment_driven)) L.push('- Their services are booked by appointment');\n  if (isYes(r.call_cta)) L.push('- Their website pushes visitors to phone them');\n  if (Number(r.recent_reviews_90d || 0) >= 5) L.push('- They receive a steady flow of new customer reviews');\n  if (t.kind === 'personal' && hint) L.push('- The recipient appears to be ' + hint.full + ' (taken from the email address). Use only the greeting given above.');\n  else if (t.kind === 'personal') L.push('- The email goes to a personal address, so the reader is probably a founder, owner or senior person. Do not guess their name.');\n  else L.push('- The email goes to the business shared inbox (for example info@), so write it for whoever runs the business or practice. Do not address a named person.');\n  if (Number(r.review_complaints || 0) > 0) L.push('- Internal note: never mention reviews or callers struggling to get through. Do not describe how busy their phones are.');\n  L.push('');\n  if (String(r.retry_note || '').trim()) {\n    L.push('');\n    L.push('PREVIOUS ATTEMPT (rejected because: ' + String(r.retry_note).trim() + '). Write a clearly different email that avoids this mistake:');\n    if (String(r.last_draft || '').trim()) L.push(String(r.last_draft).trim().slice(0, 700));\n  }\n  L.push('IMPORTANT: The facts above are limited public information. Never present guesses about their daily operations as facts. Never state or imply how this business handles its phone calls today; you may only ask a question about it. Do not mention how many locations they have. Do not mention online booking.');\n  out.push({ json: {\n    place_id: r.place_id,\n    name: r.name,\n    to_email: t.to,\n    sender_name: CONFIG.sender_name,\n    brand: CONFIG.brand,\n    language: lang,\n    sender_note: CONFIG.sender_note,\n    footer: CONFIG.footer,\n    facts_text: L.join(String.fromCharCode(10))\n  } });\n}\nreturn out;\n"
+      },
+      "id": "c7e181b2-cf58-4088-842d-556f70539070",
+      "name": "Pick Leads to Write",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        560
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "521d9c24-94f5-49c8-ae22-4de801708955",
+      "name": "Pause Between Emails",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1584,
+        896
+      ],
+      "webhookId": "1f890b31-5929-4bce-98e7-5c4ddf420b14"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const avAll = $('Add Variety').all();\nconst nIn = $('Read Groq Write Reply').all().length;\nif (avAll.length !== nIn) { throw new Error('The list of leads is out of sync with the model replies (' + avAll.length + ' leads, ' + nIn + ' replies). Nothing was saved.'); }\nconst av = avAll[$itemIndex].json;\nconst lead = av;\nconst research = Object.assign({}, av, { facts_text: String(av.base_facts_text !== undefined ? av.base_facts_text : av.facts_text) });\nconst j = $json;\nconst NL = String.fromCharCode(10);\nlet text = '';\nconst c = j.content && j.content.parts && j.content.parts[0] && j.content.parts[0].text;\nif (typeof j.text === 'string') text = j.text;\nelse if (typeof c === 'string') text = c;\nelse if (typeof j.output === 'string') text = j.output;\nelse text = JSON.stringify(j);\n\nconst s = text.indexOf('{');\nconst e = text.lastIndexOf('}');\nlet data = null;\ntry { data = JSON.parse(text.slice(s, e + 1)); } catch (err) { data = null; }\n\nconst DASH = new RegExp(' *[' + String.fromCharCode(8212, 8211) + '] *', 'g');\nconst SIGNOFF = /^(best|best regards|kind regards|regards|thanks|thank you|viele gr.{1,3}e|mit freundlichen gr.{1,3}en|morohunkeji( john)?)[,.]?$/i;\nconst BANNED = /slip(s|ped|ping)? (through|away)|fall(s|ing)? through the cracks|durchrutsch|durchs Raster|busy phone line|missed calls?|miss(ed|ing)? (your |the |every )?calls?|strong (local )?reputation|filling the day|fill the day|works before|stand out|stands out|impressive|well[- ]known|renowned|top[- ]notch|verpasste anrufe|before any connection|booking (system|software|tool|calendar|platform)|shows? (strong|client|clear|real)|showing strong|top[- ]producing|innovative technolog|hard to pick up every call|calls often have to wait|callers (can )?wait|waiting for an answer|let me know|if that works|front[- ]of[- ](house|desk)|pull(s|ing)? (the )?(team'?s? |staff'?s? )?attention|(busy|ringing) phone (often|can)|booking flow|shines|stands? out|local market knowledge|more (bookings|clients|customers|revenue|sales|appointments|leads)|sav(e|es|ing) (you )?(time|money)|(boost|increase|grow)(s|ing)? (your )?(revenue|sales|bookings)/i;\nconst factsText = String(research.facts_text || '');\nconst factsNorm = factsText.split(',').join('').toLowerCase();\nconst german = /german|deutsch/i.test(String(lead.language || ''));\n\nlet locLine = '';\nfor (const l of factsText.split(NL)) { if (l.indexOf('- Location:') === 0) { locLine = l; } }\nconst ST = /(^|[ ,:])(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)([ ,]|$)/;\nconst isUS = ST.test(locLine) || /(^|[ ,:])(US|USA|United States|America)([ ,]|$)|Arizona|California|Texas|Florida|Nevada|Colorado|Utah|New York|Phoenix|Scottsdale|Tucson|Mesa|Tempe|Glendale|Chandler|Gilbert|Peoria/i.test(locLine);\nconst isUK = /United Kingdom|(^|[ ,:])UK([ ,]|$)|London|England/i.test(locLine);\nfunction spell(t) {\n  if (german) { return t; }\n  if (isUS) {\n    const pairs = [['enquiries','inquiries'],['Enquiries','Inquiries'],['enquiry','inquiry'],['Enquiry','Inquiry'],['programmes','programs'],['programme','program'],['specialise','specialize'],['specialising','specializing'],['organisation','organization'],['prioritise','prioritize'],['optimise','optimize'],['recognise','recognize'],['colour','color'],['behaviour','behavior']];\n    let o = t;\n    for (const pr of pairs) { o = o.split(pr[0]).join(pr[1]); }\n    return o;\n  }\n  if (isUK) { return t.split('inquiries').join('enquiries').split('Inquiries').join('Enquiries').split('inquiry').join('enquiry').split('Inquiry').join('Enquiry'); }\n  return t;\n}\n\nlet prevTries = 0;\nlet lastDraft = '';\nfor (const x of $('Retry Failed Rows').all()) { if (x.json.place_id === lead.place_id) { prevTries = Number(x.json.retry_count || 0) || 0; break; } }\nfunction fail(msg) {\n  if (/distressed caller/i.test(msg) && prevTries >= 1) {\n    return { json: { place_id: lead.place_id, email_to: lead.to_email, email_subject: '', email_body: '', email_status: 'skipped: sensitive subject, write this one by hand [rules v2.5]', research_owner: research.research_owner || '', research_facts: research.research_facts || '', retry_count: prevTries + 1, last_draft: lastDraft } };\n  }\n  let status = msg;\n  let tries = prevTries;\n  if (/^error/i.test(msg) && (!/could not read model output/i.test(msg) || !$json.groq_error)) {\n    tries = prevTries + 1;\n    if (tries >= 4) { status = 'skipped: failed 4 tries (' + msg.replace(/^error: /i, '').replace(/, will retry/i, '') + ') [rules v2.5]'; }\n  }\n  return { json: { place_id: lead.place_id, email_to: lead.to_email, email_subject: '', email_body: '', email_status: status, research_owner: research.research_owner || '', research_facts: research.research_facts || '', retry_count: tries, last_draft: lastDraft } };\n}\n\nif (data && (data.subject || data.body)) { lastDraft = ('SUBJECT: ' + String(data.subject || '') + ' | BODY: ' + String(data.body || '')).split(NL).join(' / ').slice(0, 1200); }\nif (!data) { return fail('error: could not read model output' + ($json.groq_error ? ' (' + $json.groq_error + ')' : '')); }\nif (data.skip === true) { return fail('skipped: ' + String(data.reason || 'not enough specific info').slice(0, 120)); }\nif (!(data.subject && data.body)) { return fail('error: could not read model output (reply was not an email)'); }\n\nconst factList = research.research_facts ? String(research.research_facts).split(' | ') : [];\nconst nFacts = factList.length + (research.research_owner ? 1 : 0);\nif (nFacts < 2) { return fail('skipped: not enough verified facts'); }\n\nconst HY = new RegExp('[' + String.fromCharCode(8208, 8209) + ']', 'g');\nlet subject = spell(String(data.subject).trim().replace(HY, '-').split(DASH).join(', '));\nlet raw = spell(String(data.body).trim().replace(HY, '-').split(DASH).join(', '));\nraw = raw.split(' - ').join(', ').split(' w/ ').join(' with ');\nraw = raw.replace(/[$]([0-9][0-9.,]*) ([BMK])\\b/g, '$$$1$2');\nraw = raw.replace(/(^|[ .])We (build|create|design|make|can|will)/g, '$1I $2');\nif (/[%]|rcvs|regulator|cqc|gdc|[ ]sra[ ]/i.test(raw + ' ' + subject)) { return fail('skipped: draft contained a statistic or regulator claim'); }\nif (BANNED.test(raw + ' ' + subject)) { return fail('error: banned phrase, will retry'); }\n\nraw = raw.replace(/\\b(Dr|Mr|Mrs|Ms|St|Inc|Ltd|Co|vs)\\. /g, '$1 ');\nconst lines = raw.split(NL).map(function (x) { return x.trim(); }).filter(function (x) { return x; });\nwhile (lines.length && SIGNOFF.test(lines[lines.length - 1])) { lines.pop(); }\nfor (let li = 0; li < lines.length; li++) { lines[li] = lines[li].replace(/(idea|do|work): ([A-Z])(?=[a-z]{2})/g, function (m, a, b) { return a + ': ' + b.toLowerCase(); });\n  lines[li] = lines[li].charAt(0).toUpperCase() + lines[li].slice(1); }\n\nlet expected = '';\nfor (const l of factsText.split(NL)) {\n  if (l.indexOf('START THE BODY WITH THIS GREETING') === 0) { expected = l.slice(l.indexOf(': ') + 2).trim(); }\n}\nconst isGreet = /^(hi|hello|hey|guten tag)/i;\nlet greeting = '';\nif (lines.length && isGreet.test(lines[0]) && lines[0].length < 80) { greeting = lines.shift(); }\nif (expected.indexOf('[') > -1) {\n  if (!/^(hi|guten tag).*(team|von).*,$/i.test(greeting)) { return fail('error: bad greeting for shared inbox, will retry'); }\n} else if (expected) {\n  greeting = expected;\n} else if (!greeting) {\n  return fail('error: no greeting, will retry');\n}\n\nif (lines.length === 4) { lines.splice(1, 2, lines[1] + ' ' + lines[2]); }\nif (lines.length < 3 || lines.length > 4) { return fail('error: ' + lines.length + ' paragraphs, need 3, will retry'); }\nconst SENS2 = /abuse|wrongful death|assault|malpractice|sexual|suicide|molest|trafficking|domestic violence|\\bcancer\\b/i;\nif (!german && SENS2.test(String(research.research_facts || '') + ' ' + String(lead.name || '')) && lines.length >= 2) {\n  const gentle = [\n    'One idea: the agent could ask the caller only for their name and the best number to reach them. Then it could let them know that a person will call them back.',\n    'Here is one idea: the agent could take just the caller\\'s name and the best number to reach them. After that it could tell them that a person will call them back soon.',\n    'A starting idea: the agent could ask the caller for their name and the best number to reach them, and nothing more. From there it could tell them that a person will return the call.'\n  ];\n  let gh = 0; const gk = String(lead.place_id || '');\n  for (let gi2 = 0; gi2 < gk.length; gi2++) { gh = (gh * 31 + gk.charCodeAt(gi2)) % 99991; }\n  lines[1] = gentle[gh % gentle.length];\n}\nconst words = lines.join(' ').split(/[ ]+/).length;\nif (words < 50 || words > 100) { return fail('error: length ' + words + ' words, need 50 to 100, will retry'); }\nfor (const ln of lines) {\n  if (ln.split(/[ ]+/).length > 55) { return fail('error: paragraph too long, will retry'); }\n}\nlet assigned = '';\nconst styleText = String(av.facts_text || '');\nfor (const l of styleText.split(NL)) {\n  const k = l.indexOf('in the language of the email: ');\n  if (l.indexOf('- Paragraph 3, the closing question:') === 0 && k > -1) { assigned = l.slice(k + 30).trim(); }\n}\nif (assigned && assigned.slice(-1) === '?') { lines[lines.length - 1] = spell(assigned); }\nconst lastLine = lines[lines.length - 1];\nif (lastLine.slice(-1) !== '?') { return fail('error: does not end with a question, will retry'); }\nif (/\\b(quick|short|brief|intro|15[- ]minute) (call|chat)\\b|\\b(demo|meeting|zoom|calendar|schedule)\\b|\\blink\\b|gespr(ä|ae)ch vereinbaren/i.test(lastLine)) { return fail('error: closing asks for a call or meeting, will retry'); }\nif (german && /^(would|should|shall|want|is |does that|may i|could|if you)/i.test(lastLine)) { return fail('error: mixed language, will retry'); }\nif (!german && /^(w.re|soll|darf|reicht|gen.gt)/i.test(lastLine)) { return fail('error: mixed language, will retry'); }\nif (/\\b(free|ideas?|offer|boost|grow)\\b|[!]|\\bAI\\b|\\bnote\\b|^quick\\b/i.test(subject) || subject.split(/[ ]+/).length > 6) { return fail('error: subject sounds like marketing, will retry'); }\nif (subject.split(/[ ]+/).length > 9 || subject.length < 4) { return fail('error: bad subject, will retry'); }\nfor (const ln of lines) {\n  for (const sent of ln.replace(/\\b(Jr|Sr|Dr|Mr|Mrs|Ms|St|Inc|Ltd|Co|Corp|vs|No)\\. /g, '$1 ').split(/[.?!] /)) {\n    if (sent.split(/[ ]+/).length > 30) { return fail('error: sentence too long, will retry'); }\n  }\n}\n\nconst COND = /(if|when) (you|they) (repl|respond|say)|on reply|upon reply/gi;\nif (COND.test(lastLine)) { return fail('error: closing says if you reply, will retry'); }\nCOND.lastIndex = 0;\nif (((lines.join(' ')).match(COND) || []).length > 1) { return fail('error: reply mentioned twice, will retry'); }\nconst START_FRAG = /^(Based|Located|Helping|Offering|Serving|Providing|Specializing|Specialising|Featuring|Including|Allowing|Giving|Freeing|Saving|Making|Turning|Covering|Combining|Bringing)[ ]/;\nfor (const ln of lines) {\n  for (const sent of ln.replace(/\\b(Jr|Sr|Dr|Mr|Mrs|Ms|St|Inc|Ltd|Co|Corp|vs|No)\\. /g, '$1 ').split(/[.?!] /)) {\n    const st = sent.trim();\n    if (!st) continue;\n    const wc = st.split(/[ ]+/).length;\n    if (wc < 4 || START_FRAG.test(st)) { return fail('error: sentence fragment, will retry'); }\n  }\n}\nconst bodyAll = lines.join(' ');\nconst CLAIM = /\\b(your|their) (team|staff|office|firm|practice|agents?) (handles?|answers?|takes?|manages?|books?|is|are)\\b|\\b(each|every) (week|day|month|morning)\\b|\\b(usually|typically|normally|generally) (wants?|needs?|asks?|calls?|calling)\\b|\\b(staff|team) (are|is) (with|busy|helping|tied)|with (a|the|another) (patient|client|customer|buyer|caller)\\b|\\b(a|the|each) (homeowner|caller|patient|client|customer|buyer|seller|prospect)s? (calling|who calls|phoning|usually|often|wants?|needs?)\\b/i;\nconst bodyForClaim = bodyAll.replace(/\\bask(s)? (if|whether) (the|each|a) (caller|homeowner|patient|client|buyer|seller|customer) (needs?|wants?)\\b/gi, 'ask a question');\nif (/^(They|Their)\\b/.test(lines[0] || '')) { return fail('error: calls the business they, will retry'); }\nif (/\\b(your|their) (team|staff|office)\\b/i.test(lines[1] || '')) { return fail('error: says your team in the idea, will retry'); }\nconst SENS = /abuse|wrongful death|assault|malpractice|sexual|suicide|molest|trafficking|domestic violence|\\bcancer\\b/i;\nif (SENS.test(String(research.research_facts || '') + ' ' + String(lead.name || '')) && /\\b(describe|description|what happened|incident|accident|injury)\\b/i.test(lines[1] || '')) { return fail('error: asks a distressed caller to describe what happened, will retry'); }\nif (CLAIM.test(bodyForClaim)) { return fail('error: claims how they run calls, will retry'); }\nif (/\\b\\w{4,}ly\\s+\\w{4,}ly\\b/i.test(bodyAll)) { return fail('error: adverb stack, will retry'); }\nif (/without delay[ ,]+(quickly|fast|promptly|immediately|instantly)|(quickly|promptly|immediately|instantly)[ ,]+without delay/i.test(bodyAll) || /years experience\\b/i.test(bodyAll) || /agent that only gets built|agent that (is|gets) only/i.test(bodyAll)) { return fail('error: awkward phrase, will retry'); }\nconst nameHits = bodyAll.match(/\\b[A-Z][a-z]+ [A-Z][.]? [A-Z][a-z]+\\b/g) || [];\nconst bizSq = String(lead.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');\nconst otherNames = nameHits.filter(function (m) { return bizSq.indexOf(m.toLowerCase().replace(/[^a-z0-9]+/g, '')) < 0; });\nif (otherNames.length) { return fail('error: person name in body, will retry'); }\nif (/design(ing|s|ed)? the call flow first/i.test(bodyAll)) { return fail('error: stock call-flow phrase, will retry'); }\nconst bizWords = (function () { const ws = String(lead.name || '').toLowerCase().split(/[^a-zäöüß0-9]+/).filter(function (w) { return w.length >= 4; }); return ws.length ? new RegExp('\\\\b(' + ws.join('|') + ')[a-z]*', 'ig') : /^$/; })();\nif (/\\b(reliable|trusted|quality|precise|premier|affordable|professional|friendly|caring|gentle|comfortable|dedicated|exceptional|superior|efficient|culturally aware|compassionate|aggressive|skilled|seasoned|passionate)/i.test(String(lines[0] || '').replace(bizWords, ' '))) { return fail('error: repeats their marketing claim, will retry'); }\nif (/[&]/.test(subject) || subject.split(/[ ]+/).length > 6 || /^improving/i.test(subject)) { return fail('error: subject too long or generic, will retry'); }\nconst ownerFull = String(research.research_owner || '').split(' (')[0].replace(/^(dr|prof)[. ]+/i, '').trim();\nconst bizName = String(lead.name || '').toLowerCase();\nif (ownerFull) {\n  for (const w of ownerFull.split(' ')) {\n    if (w.length >= 3 && /^[A-Z]/.test(w) && bizName.indexOf(w.toLowerCase()) < 0 && new RegExp('\\\\b' + w + '\\\\b', 'i').test(lines.join(' '))) { return fail('error: names the recipient in the body, will retry'); }\n  }\n}\nconst bodyForCheck = lines.join(' ').split('24/7').join(' ');\nconst nums = bodyForCheck.match(/[0-9][0-9,. ]*[0-9]|[0-9]/g) || [];\nfor (const n of nums) {\n  const t = n.split(',').join('').split(' ').join('').replace(/[.]+$/, '');\n  const t2 = n.trim().split(',').join('');\n  if (t && factsNorm.indexOf(t) < 0 && factsNorm.indexOf(t2) < 0) { return fail('error: number ' + t + ' not in facts, will retry'); }\n}\nif (/front[ -]?desk/i.test(bodyForCheck) && !/front[ -]?desk/i.test(factsNorm)) { return fail('error: invented detail, will retry'); }\n\nif (!german && !(/\\bAI\\b/.test(bodyAll) && /voice (agent|assistant)/i.test(bodyAll))) { return fail('error: does not say AI voice agent, will retry'); }\nif (german && !/(KI|Sprachassistent|Sprach-Assistent)/.test(bodyAll)) { return fail('error: does not say KI-Sprachassistent, will retry'); }\nconst typeLine = String((factsText.split('- Type of business:')[1] || '').split(NL)[0] || '');\nconst lawMed = /law|legal|attorney|lawyer|solicitor|anwalt|kanzlei|dental|dentist|zahn|clinic|medical|physio|arzt|doctor|health|therap/i.test(typeLine + ' ' + String(lead.name || ''));\nif (lawMed && /\\b(answers?|answering|handles?|handling) (the |all )?((common|routine|basic|frequent|simple) )?[a-z ]{0,20}questions\\b/i.test(bodyAll)) { return fail('error: promises to answer legal or medical questions, will retry'); }\nconst closing = german ? 'Viele Grüße,' : 'Best,';\nconst note = String(lead.sender_note || '').trim();\nif (note && !german && lines.length >= 2) { lines[lines.length - 2] = lines[lines.length - 2] + ' ' + note; }\nconst footerText = String(lead.footer || '').trim();\nconst body = [greeting].concat(lines).join(NL + NL) + NL + NL + closing + NL + String(lead.sender_name || '').split(' ')[0] + (footerText ? NL + NL + footerText : '');\nreturn { json: {\n  place_id: lead.place_id,\n  email_to: lead.to_email,\n  email_subject: subject,\n  email_body: body,\n  email_status: 'drafted',\n  research_owner: research.research_owner || '',\n  research_facts: research.research_facts || '',\n  retry_count: prevTries,\n  last_draft: ''\n} };"
+      },
+      "id": "edfed7ad-fc11-4aa5-ac35-6867542f06cb",
+      "name": "Parse Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Leads"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "place_id"
+          ],
+          "schema": [
+            { "id": "place_id", "displayName": "place_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false },
+            { "id": "email_to", "displayName": "email_to", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false },
+            { "id": "email_subject", "displayName": "email_subject", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false },
+            { "id": "email_body", "displayName": "email_body", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false },
+            { "id": "email_status", "displayName": "email_status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false },
+            { "id": "research_owner", "displayName": "research_owner", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false },
+            { "id": "research_facts", "displayName": "research_facts", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false },
+            { "id": "retry_count", "displayName": "retry_count", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false },
+            { "id": "last_draft", "displayName": "last_draft", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true, "removed": false }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "08997fed-87c2-4042-a2cb-e44b7e790807",
+      "name": "Save Drafts to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3408,
+        544
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email_to }}",
+        "subject": "={{ $json.email_subject }}",
+        "emailType": "text",
+        "message": "={{ $json.email_body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4800,
+        560
+      ],
+      "id": "46a3d064-8b40-4deb-a18a-1bb14263360c",
+      "name": "Send a message",
+      "webhookId": "32fe3376-b240-4753-96ff-377c1472b97e",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const lead = $json;\nconst rows = $('Read Leads').all();\nlet row = null;\nfor (const x of rows) {\n  if (x.json.place_id === lead.place_id) { row = x.json; break; }\n}\nconst NL = String.fromCharCode(10);\nconst NOTNAME = ['loan', 'loans', 'concierge', 'mortgage', 'lending', 'closing', 'escrow', 'title', 'intake', 'leads', 'listings', 'inquiries', 'inquiry', 'help', 'work', 'works', 'front', 'desk', 'frontdesk', 'agent', 'agents', 'broker', 'brokers', 'client', 'clients', 'customer', 'orders', 'quotes', 'quote', 'estimates', 'schedule', 'scheduling', 'new', 'newclient', 'newpatient', 'patients', 'patient', 'roofing', 'roofs', 'dental', 'info', 'mail', 'hello', 'hallo', 'office', 'admin', 'sales', 'team', 'contact', 'kontakt', 'support', 'service', 'reception', 'booking', 'bookings', 'enquiries', 'enquiry', 'appointments', 'dental', 'dentist', 'dentistry', 'law', 'legal', 'solicitors', 'lawyers', 'attorney', 'attorneys', 'clinic', 'plumbing', 'plumber', 'repairs', 'motors', 'garage', 'vets', 'vet', 'estate', 'estates', 'realty', 'homes', 'properties', 'solar', 'energy', 'dispatch', 'intake', 'accounts', 'billing', 'hr', 'care', 'health', 'design', 'studio', 'tempe', 'mesa', 'phoenix', 'scottsdale', 'tucson', 'gilbert', 'chandler', 'glendale', 'peoria', 'london', 'berlin', 'hamburg', 'munich', 'clapham', 'brixton', 'peckham', 'camberwell', 'lewisham', 'greenwich', 'hackney', 'islington', 'dulwich', 'streatham', 'balham', 'tooting', 'fulham', 'southwark'];\nconst FREE = /^(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|icloud|aol|gmx|web|t-online|proton|protonmail)$/;\nfunction cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }\nfunction tidy(facts, to, language) {\n  const german = /german|deutsch/i.test(String(language || ''));\n  const lines = String(facts || '').split(NL);\n  let gi = -1;\n  for (let i = 0; i < lines.length; i++) { if (lines[i].indexOf('START THE BODY WITH THIS GREETING') === 0) { gi = i; break; } }\n  if (gi < 0 || lines[gi].indexOf('[') > -1) return facts;\n  const email = String(to || '').toLowerCase();\n  const local = email.split('@')[0];\n  const dom = email.split('@')[1] || '';\n  const label = dom.split('.')[0];\n  const parts = local.split(/[._-]/).filter(Boolean);\n  let clean = true;\n  for (const p of parts) { if (NOTNAME.indexOf(p) > -1) clean = false; }\n  if (parts.length === 2 && clean) { return facts; }\n  if (parts.length === 1 && !german && /^START THE BODY WITH THIS GREETING: Hi [A-Z][a-z]+,$/.test(lines[gi])) { return facts; }\n  let greeting = german ? 'Guten Tag,' : 'Hi there,';\n  let recipient = '- The email goes to a personal address, so the reader is probably a founder, owner or senior person. Do not guess their name.';\n  if (parts.length === 1 && !german) {\n    const p = parts[0];\n    if (/^[a-z]{3,9}$/.test(p) && /[aeiouy]/.test(p) && NOTNAME.indexOf(p) < 0 && !FREE.test(label) && label.indexOf(p) === 0 && label.length - p.length >= 4 && String(lead.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '').indexOf(p) < 0) {\n      greeting = 'Hi ' + cap(p) + ',';\n      recipient = '- The recipient appears to be ' + cap(p) + ' (taken from the email address). Use only the greeting given above.';\n    }\n  }\n  lines[gi] = 'START THE BODY WITH THIS GREETING: ' + greeting;\n  for (let i = 0; i < lines.length; i++) {\n    if (lines[i].indexOf('- The recipient appears to be') === 0 || lines[i].indexOf('- The email goes to a personal address') === 0) { lines[i] = recipient; }\n  }\n  return lines.join(NL);\n}\nreturn { json: Object.assign({}, lead, {\n  website: row ? String(row.website || '') : '',\n  team_url: row ? String(row.team_url || '') : '',\n  kind: /shared inbox/.test(String(lead.facts_text || '')) ? 'shared' : 'personal',\n  facts_text: tidy(lead.facts_text, lead.to_email, lead.language)\n}) };"
+      },
+      "id": "518aedf4-f218-4d7d-a61c-963773249de2",
+      "name": "Look Up Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.website }}",
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "2ff9283d-886a-4ae4-84b7-ccfd0fe198f0",
+      "name": "Fetch Homepage Text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        576
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Look Up Pages').item.json.team_url || $('Look Up Pages').item.json.website }}",
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "93dc5595-54cf-4065-9473-159de04f4b51",
+      "name": "Fetch About Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1792,
+        576
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const lead = $('Look Up Pages').item.json;\nconst home = String($('Fetch Homepage Text').item.json.data || '');\nconst about = String($json.data || '');\nconst NL = String.fromCharCode(10);\nfunction clean(h) {\n  let s = String(h);\n  s = s.replace(/<script[^>]*>[^]*?<[/]script>/gi, ' ');\n  s = s.replace(/<style[^>]*>[^]*?<[/]style>/gi, ' ');\n  s = s.replace(/<[^>]+>/g, ' ');\n  s = s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#?[a-z0-9]+;/gi, ' ');\n  s = s.split(NL).join(' ').split(String.fromCharCode(9)).join(' ').split(String.fromCharCode(13)).join(' ');\n  return s.replace(/[ ]+/g, ' ').trim();\n}\nconst text = (clean(home).slice(0, 5000) + ' ' + clean(about).slice(0, 4000)).trim();\nconst prompt = [\n  'You extract facts from the text of a business website. The text may be in English or German.',\n  'Return ONLY a JSON object with exactly this shape: {\"owner_name\": \"\", \"owner_title\": \"\", \"specifics\": [{\"fact\": \"\", \"quote\": \"\"}]}',\n  'Rules:',\n  '- owner_name: fill ONLY if the text explicitly names a person as founder, owner, principal, managing director, managing partner, partner or director (German: Inhaber, Gruender, Geschaeftsfuehrer). Otherwise leave it empty. Copy the name exactly as written and put the title in owner_title.',\n  '- specifics: up to 4 concrete facts that could make a cold email feel specific to this business, for example a specialty, a service they offer, same-day or emergency appointments, languages spoken, years in business, awards, a free first consultation, or team size.',\n  '- Each specific needs a quote of at most 12 words copied exactly from the text, and a fact written in your own plain words (maximum 14 words).',\n  '- Use ONLY what is in the text. Do not guess. If there is nothing useful, return an empty list.',\n  '',\n  'WEBSITE TEXT:',\n  text\n].join(NL);\nreturn { json: { place_id: lead.place_id, clean_text: text, research_prompt: prompt } };"
+      },
+      "id": "bbe452d0-a7b8-46ac-bcc7-658f3fcb95ea",
+      "name": "Prepare Research Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const lead = $('Look Up Pages').item.json;\nconst prep = $('Prepare Research Prompt').item.json;\nconst j = $json;\nconst NL = String.fromCharCode(10);\nlet text = '';\nconst c = j.content && j.content.parts && j.content.parts[0] && j.content.parts[0].text;\nif (typeof j.text === 'string') text = j.text;\nelse if (typeof c === 'string') text = c;\nelse if (typeof j.output === 'string') text = j.output;\nelse text = JSON.stringify(j);\nlet data = null;\ntry { data = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch (err) { data = null; }\n\nconst norm = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9äöüß]+/g, ''); };\nconst hay = norm(prep.clean_text);\nconst BADFACT = /[%]|percent|win rate|success rate|cases won|winning|won over|rcvs|sra[ ]|gdc|cqc|regulator|regulation|government|legislation|nhs|reviewing|consultation on|survey|news|top[- ]|#[ ]?1|ranked|ranking|award|preeminent|best[- ]|leading|five[- ]star|5[- ]star|rated|rating|reviews|expert|renowned|premier|elite|number one|no[.] ?1/i;\n\nlet ownerName = '';\nlet ownerTitle = '';\nconst okTitle = /founder|owner|principal|managing|partner|director|inhaber|gr(ü|ue)nder|gesch(ä|ae)ftsf(ü|ue)hrer|ceo/i;\nif (data && data.owner_name && okTitle.test(String(data.owner_title || '')) && hay.indexOf(norm(data.owner_name)) > -1) {\n  ownerName = String(data.owner_name).trim();\n  ownerTitle = String(data.owner_title).trim();\n}\nconst specifics = [];\nif (data && Array.isArray(data.specifics)) {\n  for (const s of data.specifics) {\n    if (!s || !s.fact || !s.quote) continue;\n    if (BADFACT.test(String(s.fact) + ' ' + String(s.quote))) continue;\n    const q = norm(s.quote);\n    if (q.length >= 8 && hay.indexOf(q) > -1) specifics.push(String(s.fact).trim());\n    if (specifics.length >= 4) break;\n  }\n}\n\nconst lines = String(lead.facts_text || '').split(NL);\nconst german = /german|deutsch/i.test(String(lead.language || ''));\nconst hasTitle = /^(dr|prof)[.]?[ ]/i.test(ownerName);\nconst words = ownerName.split(' ');\nconst greetName = (hasTitle || words.length < 2) ? ownerName : words[0];\nconst greet = german ? 'Guten Tag ' + ownerName + ',' : 'Hi ' + greetName + ',';\nconst local = String(lead.to_email || '').split('@')[0].toLowerCase();\nconst firstL = ownerName.replace(/^(dr|prof)[.]?[ ]+/i, '').split(' ')[0].toLowerCase();\nconst NICK = { mike: 'michael', matt: 'matthew', mat: 'matthew', chris: 'christopher', bob: 'robert', rob: 'robert', bill: 'william', will: 'william', tom: 'thomas', tim: 'timothy', jim: 'james', dave: 'david', steve: 'steven', joe: 'joseph', jon: 'jonathan', nick: 'nicholas', sam: 'samuel', andy: 'andrew', tony: 'anthony', ben: 'benjamin', dan: 'daniel', pete: 'peter', rick: 'richard', ed: 'edward', jeff: 'jeffrey', greg: 'gregory', ken: 'kenneth', ray: 'raymond', alex: 'alexander', josh: 'joshua', zach: 'zachary', jake: 'jacob', kate: 'katherine', katie: 'katherine', liz: 'elizabeth', beth: 'elizabeth', jenny: 'jennifer', jen: 'jennifer', becky: 'rebecca', sue: 'susan', pat: 'patrick' };\nlet useOwnerGreeting = false;\nlet nickGreet = '';\nif (ownerName && lead.kind === 'shared') useOwnerGreeting = true;\nif (ownerName && lead.kind === 'personal' && firstL.length >= 3 && (local === firstL || local.indexOf(firstL + '.') === 0)) useOwnerGreeting = true;\nconst lastL = String(ownerName).replace(/[(].*$/, '').trim().split(/[ ]+/).slice(-1)[0].toLowerCase();\nif (ownerName && !useOwnerGreeting && lead.kind === 'personal' && lastL.length >= 4 && lastL !== firstL && (local === lastL || local === firstL.charAt(0) + lastL)) useOwnerGreeting = true;\nif (ownerName && !useOwnerGreeting && lead.kind === 'personal' && NICK[local] && firstL.indexOf(NICK[local]) === 0) { useOwnerGreeting = true; nickGreet = local.charAt(0).toUpperCase() + local.slice(1); }\nif (useOwnerGreeting) {\n  for (let i = 0; i < lines.length; i++) {\n    if (lines[i].indexOf('START THE BODY WITH THIS GREETING') === 0) { lines[i] = 'START THE BODY WITH THIS GREETING: ' + (nickGreet && !german ? 'Hi ' + nickGreet + ',' : greet); }\n    if (lines[i].indexOf('Do not address a named person') > -1) { lines[i] = '- The greeting above addresses the recipient. Never write any person name in the email body.'; }\n  }\n}\nconst add = [];\nfor (const s of specifics) add.push('- ' + s);\nif (add.length) {\n  lines.push('');\n  lines.push('DETAILS TAKEN FROM THEIR WEBSITE (checked against the page text; build the first paragraph around one of them, and use only these):');\n  for (const a of add) lines.push(a);\n}\nreturn { json: Object.assign({}, lead, {\n  facts_text: lines.join(NL),\n  research_owner: ownerName ? ownerName + ' (' + ownerTitle + ')' : '',\n  research_facts: specifics.join(' | ')\n}) };"
+      },
+      "id": "8f038c72-4ad6-443f-9abb-9d77c1474b3b",
+      "name": "Merge Research Into Facts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 50
+      },
+      "id": "fc7b6357-6a95-4381-bd05-260bb73b9273",
+      "name": "Max 50 Per Run",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'openai/gpt-oss-20b', reasoning_effort: 'low', temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.research_prompt }] }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 30000
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "913b2a6b-a15b-421b-9123-fb7de246ba9d",
+      "name": "Groq Research",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        912,
+        896
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "YOUR_GROQ_CREDENTIAL_ID",
+          "name": "Groq API Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const c = $json.choices && $json.choices[0] && $json.choices[0].message && $json.choices[0].message.content;\nreturn { json: { text: typeof c === 'string' ? c : '' } };"
+      },
+      "id": "c7ae99ad-2622-452e-808d-fc8e04aacec1",
+      "name": "Read Groq Research Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const system = `You write the first message of a conversation between one person and a small business. The sender builds AI voice agents that answer phone calls for small businesses, but this message is NOT a sales pitch. Its only job is to earn a short reply. It should read like a note from a thoughtful person who looked at this business and has one real idea and one real question.\\n\\nUSE ONLY THE FACTS PROVIDED. Never invent details, numbers, names, events or results. If the facts give no specific, true observation beyond the business name and type, do not write a generic email. Return the SKIP JSON instead.\\n\\nSTRUCTURE (50 to 85 words in total after the greeting, plain text, no bullet points, no sign-off)\\nLine 1: the greeting given in the facts, exactly as written, on its own line.\\nThen exactly 3 short paragraphs, each on its own line:\\n1. One sentence with one specific, true fact about who they serve or how people reach them (languages, areas, emergency or after-hours service, kinds of cases or jobs), in your own words. Never recite prices, special offers, credentials, awards, years in business or sales numbers. This fact must be the reason for the idea in paragraph 2. Then one plain sentence saying the sender builds AI voice agents that answer phone calls for small businesses. Do not start this paragraph with I.\\n2. One concrete idea for this business, in exactly two short sentences: what an AI voice agent could ask the caller (at most three things), then what happens next. Make it specific to this type of business. Use could or might. It is an idea for them to react to, never a promise and never a statement about how they work today.\\n3. The closing question given in the facts, word for word.\\n\\nOUTPUT FORMAT\\nReturn ONLY a JSON object, with no markdown and no explanation.\\nIf you can write a genuinely personalized email: {\"skip\": false, \"subject\": \"...\", \"body\": \"...\"}\\nIf the facts are too thin: {\"skip\": true, \"reason\": \"short reason\"}`;\nconst body = {\n  model: 'llama-3.3-70b-versatile',\n  temperature: 0.6,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: system },\n    { role: 'user', content: String($json.facts_text) }\n  ]\n};\nreturn { json: Object.assign({}, $json, { groq_body: body }) };\n"
+      },
+      "id": "27bc3e76-b5f5-409b-8d6c-c28f224914ae",
+      "name": "Build Groq Write Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2288,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({}, $json.groq_body, { model: 'openai/gpt-oss-120b', reasoning_effort: 'low', temperature: 0.3 })) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 60000
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "5cac58a5-a805-4e50-9819-ec872c402432",
+      "name": "Groq Write",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2512,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "YOUR_GROQ_CREDENTIAL_ID",
+          "name": "Groq API Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const c = $json.choices && $json.choices[0] && $json.choices[0].message && $json.choices[0].message.content;\nlet err = '';\nif (typeof c !== 'string' || !c.trim()) {\n  const e = $json.error;\n  if (e) { err = (typeof e === 'string') ? e : (e.message || JSON.stringify(e)); }\n  else if ($json.message) { err = String($json.message); }\n  else if ($json.choices && $json.choices[0] && $json.choices[0].finish_reason) { err = 'empty reply, finish reason ' + $json.choices[0].finish_reason; }\n  else { err = 'empty reply'; }\n}\nreturn { json: { text: typeof c === 'string' ? c : '', groq_error: String(err).replace(/[\\r\\n]+/g, ' ').slice(0, 260) } };\n"
+      },
+      "id": "63ff68b9-1736-4381-8b8a-b060634e8cfc",
+      "name": "Read Groq Write Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2736,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const NL = String.fromCharCode(10);\nconst JUNK = /no-?reply|donotreply|do-not-reply|mailer-daemon|postmaster|bounce|unsubscribe|(^|[^a-z])(john[._]?(smith|doe)|jane[._]?(smith|doe)|jdoe|firstname[._]?lastname)@/i;\nconst SENS = /abuse|wrongful death|assault|malpractice|sexual|suicide|molest|trafficking|domestic violence|\\bcancer\\b/i;\nconst OLD_ASK = /one-word reply|reply (saying|with)|word ideas|send them|so I know to send|send them over/i;\nfunction bad(j) {\n  const body = String(j.email_body || '').replace(/[‐‑]/g, '-');\n  const facts = String(j.research_facts || '');\n  const to = String(j.email_to || '');\n  if (JUNK.test(to)) return true;\n  if (/[%]|rcvs|regulator|cqc|gdc/i.test(body)) return true;\n  if (/(^|[ .])We (build|create|design|make)/.test(body)) return true;\n  if (body.indexOf(' - ') > -1 || body.indexOf(' w/ ') > -1) return true;\n  if (/front[ -]?desk/i.test(body) && !/front[ -]?desk/i.test(facts)) return true;\n  if (/missed calls?|strong (local )?reputation|filling the day|works before|stand out|impressive/i.test(body)) return true;\n  if (/before any connection|booking (system|software|tool|calendar|platform)|shows? (strong|client|clear|real)|showing strong|top[- ]producing|innovative technolog|hard to pick up every call|calls often have to wait|callers (can )?wait|let me know|if that works|front[- ]of[- ](house|desk)|pull(s|ing)? (the )?(team'?s? |staff'?s? )?attention|(busy|ringing) phone (often|can)|booking flow|soon as possible|shines|local market knowledge/i.test(body)) return true;\n  if (OLD_ASK.test(body)) return true;\n  if (/\\bnote\\b|^quick\\b/i.test(String(j.email_subject || ''))) return true;\n  if (/(idea|do|work): [A-Z][a-z]{2}/.test(body)) return true;\n  if (/more (bookings|clients|customers|revenue|sales|appointments|leads)/i.test(body)) return true;\n  const US_ST = /^(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC|US|USA)$/;\n  const place = String(j.country || '').trim();\n  if ((US_ST.test(place) || /united states|america/i.test(place)) && /enquir|programme/i.test(body + ' ' + String(j.email_subject || ''))) return true;\n  const paras = body.split(NL + NL);\n  let si = -1;\n  for (let k = 0; k < paras.length; k++) { if (/^(Best|Viele Gr)/.test(paras[k])) { si = k; break; } }\n  if (si < 4 || si > 5) return true;\n  if (paras[si - 1].slice(-1) !== '?') return true;\n  const core = paras.slice(1, si).join(' ');\n  const w = core.split(/[ ]+/).length;\n  if (w < 50 || w > 105) return true;\n  for (let q = 1; q < si; q++) { if (/^[a-z]/.test(paras[q])) return true; }\n  if (SENS.test(facts + ' ' + String(j.email_to || '')) && /\\b(describe|description|what happened|incident|accident|injury)\\b/i.test(paras[2] || '')) return true;\n  const nf = facts ? facts.split(' | ').length : 0;\n  const own = String(j.research_owner || '') ? 1 : 0;\n  if (nf + own < 2) return true;\n  return false;\n}\nreturn $input.all().map(function (i) {\n  const j = Object.assign({}, i.json);\n  const st = String(j.email_status || '');\n  const approved = /^(yes|true|1)$/i.test(String(j.approved || ''));\n  j.retry_note = '';\n  const TAG = '[rules v2.5]';\n  if (/^skipped: (failed [0-9] tries|sensitive subject|facts too generic)/i.test(st) && st.indexOf(TAG) < 0) { j.email_status = ''; j.retry_count = 0; }\n  else if (/^error/i.test(st)) { j.retry_note = /could not read model output/i.test(st) ? '' : st.replace(/^error: /i, '').replace(/, will retry/i, ''); j.email_status = ''; }\n  else if (/^drafted/i.test(st) && !approved && Number(j.retry_count || 0) < 4 && bad(j)) { j.retry_note = 'the earlier draft broke the current rules (it must be a short conversation starter that ends with a question about them)'; j.email_status = ''; }\n  return { json: j };\n});\n"
+      },
+      "id": "456fd9c0-33d5-47b4-a091-0e205d29e929",
+      "name": "Retry Failed Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1376,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const SKIPDOM = /(irwinmitchell|slatergordon|leighday|thompsons|kingsley|rcvs|sra[.]org|gdc-uk|cqc[.]org|bva[.]co|nhs[.]|gov[.]uk|ac[.]uk|vets4pets|medivet|cvs-vet|petsathome|linnaeus|pearsonvets|mydentist|bupa|portman|oasis|lloyds|barclays|natwest|halfords|kwik|rac[.]co|aa[.]com|foxtons|savills|knightfrank|winkworth|countrywide|connells|haart|cliffordchance|dechert|brownrudnick|gowlingwlg|national[.]co[.]uk)/i;\nconst JUNK = /no-?reply|donotreply|do-not-reply|mailer-daemon|postmaster|bounce|unsubscribe|abuse@|webmaster@|(^|[^a-z])(john[._]?(smith|doe)|jane[._]?(smith|doe)|jdoe|firstname[._]?lastname)@/i;\nfunction cleanList(s) {\n  return String(s || '').split(/[,; ]+/).filter(function (x) { return x && !JUNK.test(x); }).join(',');\n}\nfunction badLocal(e) {\n  const local = String(e || '').split('@')[0].toLowerCase();\n  const parts = local.split(/[._-]/).filter(Boolean);\n  for (const p of parts) { if (p.length >= 2 && !/[aeiouy]/.test(p)) return true; }\n  return false;\n}\nreturn $input.all().map(function (i) {\n  const j = Object.assign({}, i.json);\n  j.personal_emails = cleanList(j.personal_emails);\n  j.emails = cleanList(j.emails);\n  j.generic_emails = cleanList(j.generic_emails);\n  if (!String(j.email_status || '').trim()) {\n    const site = String(j.website || '').toLowerCase();\n    const emails = String(j.personal_emails || '') + ' ' + String(j.emails || '');\n    if (SKIPDOM.test(site) || SKIPDOM.test(emails)) { j.email_status = 'skipped: chain or regulator'; }\n    else if (badLocal(String(j.personal_emails || '').split(/[,; ]+/)[0])) { j.email_status = 'skipped: initials-only mailbox'; }\n  }\n  return { json: j };\n});"
+      },
+      "id": "a982a5a3-3fed-46a5-91f3-fbbf115b9a5b",
+      "name": "Skip Chains And Bad Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const j = $json;\nconst NL = String.fromCharCode(10);\nconst pid = String(j.place_id || '');\nlet h = 0;\nfor (let k = 0; k < pid.length; k++) { h = (h * 31 + pid.charCodeAt(k)) % 99991; }\nconst german = /german|deutsch/i.test(String(j.language || ''));\nconst closeEn = [\n  'When a new inquiry rings in after hours, who picks it up?',\n  'Do most new inquiries reach you by phone, or through the website?',\n  'What happens to a call that comes in outside office hours?',\n  'Is the phone handled by one person, or shared around?',\n  'Who usually picks up when a new inquiry calls?',\n  'How do new inquiries usually first reach you?'\n];\nconst closeDe = [\n  'Wer nimmt bei Ihnen neue Anfragen am Telefon entgegen?',\n  'Kommen neue Anfragen bei Ihnen eher per Telefon oder über die Website?',\n  'Was passiert bei Ihnen mit einem Anruf außerhalb der Öffnungszeiten?',\n  'Wie erreichen Sie neue Anfragen meistens zuerst?'\n];\nconst ideaOpen = ['One idea:', 'Here is one idea:', 'A starting idea:', 'One way it could work:'];\nconst nextOpen = ['Then it could', 'After that it could', 'From there it could'];\nconst outcomes = [\n  'book the next free time with the right person',\n  'text the details to the right person on staff',\n  'email a short summary to the right person',\n  'offer the caller a time to be called back'\n];\nconst close = german ? closeDe : closeEn;\nconst c = close[Math.floor(h / 10) % close.length];\nconst op = ideaOpen[Math.floor(h / 7) % ideaOpen.length];\nconst nx = nextOpen[Math.floor(h / 5) % nextOpen.length];\nconst oc = outcomes[Math.floor(h / 11) % outcomes.length];\nconst loc = (String(j.facts_text).split(NL).filter(function (l) { return l.indexOf('- Location:') === 0; })[0]) || '';\nconst ST = /(^|[ ,:])(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)([ ,]|$)/;\nconst us = ST.test(loc) || /united states|usa|america|arizona|california|texas|florida|nevada|colorado|utah|new york/i.test(loc);\nconst uk = /united kingdom|(^|[ ,:])UK([ ,]|$)|london|england/i.test(loc);\nlet ft = String(j.facts_text);\nif (us) { ft = ft.split('enquiries').join('inquiries').split('enquiry').join('inquiry'); }\nconst sayEn = [\n  'I build AI voice agents that answer phone calls for small businesses.',\n  'I make AI voice agents that pick up the phone for small businesses.',\n  'My work is building AI voice agents that answer a business\\'s phone.',\n  'I build AI voice agents that take phone calls for local businesses.'\n];\nconst sayOne = sayEn[Math.floor(h / 3) % sayEn.length];\nconst sayIt = german\n  ? 'then one plain sentence saying the sender builds AI voice agents (KI-Sprachassistenten) that answer phone calls for small businesses'\n  : 'then one plain sentence in this spirit, in your own words: ' + sayOne + ' The words AI voice agents must appear';\nconst add = [\n  '',\n  'STYLE FOR THIS EMAIL (follow exactly; these lines override anything above):',\n  '- Length: the body after the greeting must be 50 to 85 words in total. Write exactly 3 short paragraphs, each on its own line: (1) one specific fact about the business in one sentence, ' + sayIt + '; (2) one concrete idea for this business; (3) the closing question.',\n  '- Paragraph 2: Sentence 1 follows: ' + op + ' the agent could ask the caller for [thing 1], [thing 2] and [thing 3]. Sentence 2 begins with ' + nx + ' and says: ' + oc + '.',\n  '- Paragraph 3, the closing question: ' + c\n];\nreturn { json: Object.assign({}, j, { base_facts_text: String(j.facts_text), facts_text: ft + NL + add.join(NL) }) };\n"
+      },
+      "id": "2e5070db-fb90-409f-ad5f-1df7e9503a71",
+      "name": "Add Variety",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst seenId = {}; const seenMail = {};\nfor (const i of items) {\n  const id = String(i.json.place_id || '');\n  if (id) {\n    if (seenId[id]) { throw new Error('Stopped before saving: duplicate lead ' + id); }\n    seenId[id] = true;\n  }\n  const e = String(i.json.email_to || '').toLowerCase();\n  if (e) {\n    if (seenMail[e]) { throw new Error('Stopped before saving: duplicate email ' + e); }\n    seenMail[e] = true;\n  }\n}\nreturn items;\n"
+      },
+      "id": "4c437bd4-0415-4656-a962-86f6b386a1ea",
+      "name": "Safety Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3184,
+        544
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": { "main": [[{ "node": "Read Leads", "type": "main", "index": 0 }]] },
+    "Parse Email": { "main": [[{ "node": "Safety Check", "type": "main", "index": 0 }]] },
+    "Save Drafts to Sheet": { "main": [[{ "node": "Send a message", "type": "main", "index": 0 }]] },
+    "Look Up Pages": { "main": [[{ "node": "Fetch Homepage Text", "type": "main", "index": 0 }]] },
+    "Fetch Homepage Text": { "main": [[{ "node": "Fetch About Page", "type": "main", "index": 0 }]] },
+    "Fetch About Page": { "main": [[{ "node": "Prepare Research Prompt", "type": "main", "index": 0 }]] },
+    "Merge Research Into Facts": { "main": [[{ "node": "Pause Between Emails", "type": "main", "index": 0 }]] },
+    "Pick Leads to Write": { "main": [[{ "node": "Max 50 Per Run", "type": "main", "index": 0 }]] },
+    "Prepare Research Prompt": { "main": [[{ "node": "Groq Research", "type": "main", "index": 0 }]] },
+    "Groq Research": { "main": [[{ "node": "Read Groq Research Reply", "type": "main", "index": 0 }]] },
+    "Read Groq Research Reply": { "main": [[{ "node": "Merge Research Into Facts", "type": "main", "index": 0 }]] },
+    "Build Groq Write Request": { "main": [[{ "node": "Groq Write", "type": "main", "index": 0 }]] },
+    "Groq Write": { "main": [[{ "node": "Read Groq Write Reply", "type": "main", "index": 0 }]] },
+    "Read Groq Write Reply": { "main": [[{ "node": "Parse Email", "type": "main", "index": 0 }]] },
+    "Max 50 Per Run": { "main": [[{ "node": "Look Up Pages", "type": "main", "index": 0 }]] },
+    "Read Leads": { "main": [[{ "node": "Retry Failed Rows", "type": "main", "index": 0 }]] },
+    "Retry Failed Rows": { "main": [[{ "node": "Skip Chains And Bad Emails", "type": "main", "index": 0 }]] },
+    "Skip Chains And Bad Emails": { "main": [[{ "node": "Pick Leads to Write", "type": "main", "index": 0 }]] },
+    "Pause Between Emails": { "main": [[{ "node": "Add Variety", "type": "main", "index": 0 }]] },
+    "Add Variety": { "main": [[{ "node": "Build Groq Write Request", "type": "main", "index": 0 }]] },
+    "Safety Check": { "main": [[{ "node": "Save Drafts to Sheet", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "binaryMode": "separate" },
+  "tags": []
+}

@@ -1,0 +1,414 @@
+{
+  "name": "Lead Finder (Maps + Contact Scraper)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "61fd67ca-281d-4105-905d-3c3f0bf959d5",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== EDIT THESE FOR EACH RUN =====\nconst SETTINGS = {\n  country_code: 'us',\n  language: 'en',\n  state: 'South Carolina',\n  state_code: 'SC',\n  // RUN 1 of 3. Keep each run to about 8 cities to stay within memory limits.\n  cities: [\n    { city: 'Charleston', areas: ['', 'Mount Pleasant', 'West Ashley'] },\n    { city: 'Columbia', areas: [] },\n    { city: 'North Charleston', areas: [] },\n    { city: 'Greenville', areas: [] },\n    { city: 'Summerville', areas: [] },\n    { city: 'Rock Hill', areas: [] },\n    { city: 'Spartanburg', areas: [] },\n    { city: 'Myrtle Beach', areas: [] }\n  ],\n  niches: [\n    { q: 'HVAC contractor', segment: 'Home services' },\n    { q: 'air conditioning repair', segment: 'Home services' },\n    { q: 'plumber', segment: 'Home services' },\n    { q: 'roofing contractor', segment: 'Home services' },\n    { q: 'electrician', segment: 'Home services' },\n    { q: 'personal injury lawyer', segment: 'Law firms' },\n    { q: 'car accident lawyer', segment: 'Law firms' },\n    { q: 'dentist', segment: 'Dental and med spas' },\n    { q: 'med spa', segment: 'Dental and med spas' },\n    { q: 'real estate agent', segment: 'Real estate and mortgage' },\n    { q: 'mortgage broker', segment: 'Real estate and mortgage' },\n    { q: 'solar installer', segment: 'Solar' }\n  ]\n};\n// =====================================\nconst out = [];\nfor (const n of SETTINGS.niches) {\n  for (const c of SETTINGS.cities) {\n    const areas = c.areas.length ? c.areas : [''];\n    for (const a of areas) {\n      const place = (a ? a + ', ' : '') + c.city + ', ' + SETTINGS.state_code;\n      out.push({ json: {\n        query: n.q + ' in ' + place,\n        gl: SETTINGS.country_code,\n        hl: SETTINGS.language,\n        state: SETTINGS.state_code,\n        city: c.city,\n        area: a,\n        niche: n.q,\n        segment: n.segment\n      } });\n    }\n  }\n}\nreturn out;"
+      },
+      "id": "5826dd7d-5eff-4c44-be14-ef809530009c",
+      "name": "Build Search Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/maps",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ q: $json.query, gl: $json.gl, hl: $json.hl }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          }
+        }
+      },
+      "id": "a0e56b05-a23b-4154-8a07-f21c7e8311e7",
+      "name": "Serper Maps Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        96
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_SERPER_CREDENTIAL_ID",
+          "name": "Serper API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nconst seen = {};\nconst siteSeen = {};\nconst BLOCK = /fresha[.]com|treatwell|booksy|checkatrade|yell[.]com|nhs[.]uk|gov[.]uk|facebook[.]com|instagram[.]com|linktr[.]ee|wa[.]me|tiktok[.]com|google[.]com|linkedin[.]com|ratedpeople|mybuilder|bark[.]com|trustpilot/i;\nfor (const item of $input.all()) {\n  const places = item.json.places || [];\n  const sp = item.json.searchParameters || {};\n  const q = sp.q || '';\n  const gl = sp.gl || '';\n  const hl = sp.hl || 'en';\n  const qi = q.indexOf(' in ');\n  const niche = qi > -1 ? q.slice(0, qi) : q;\n  const parts = (qi > -1 ? q.slice(qi + 4) : '').split(', ');\n  const country = parts.length ? parts[parts.length - 1] : '';\n  const city = parts.length > 1 ? parts[parts.length - 2] : '';\n  const area = parts.length > 2 ? parts[0] : '';\n  for (const p of places) {\n    if (!p.phoneNumber) continue;\n    const id = String(p.placeId || p.cid || (p.title + '|' + p.address));\n    if (seen[id]) continue;\n    seen[id] = true;\n    let website = p.website || '';\n    if (website && !/^https?:/.test(website)) website = 'https://' + website;\n    const m = website.match(/^https?:[/][/][^/]+/);\n    if (m) website = m[0];\n    const canScrape = !!website && !BLOCK.test(website);\n    if (canScrape) {\n      const dom = website.replace(/^https?:[/][/]/i, '').replace(/^www[.]/i, '').toLowerCase();\n      if (siteSeen[dom]) continue;\n      siteSeen[dom] = true;\n    }\n    const cat = p.type || p.category || (Array.isArray(p.types) ? p.types.join(', ') : '');\n    out.push({ json: {\n      place_id: id,\n      name: p.title || '',\n      niche: niche,\n      category: cat,\n      country: country,\n      city: city,\n      area: area,\n      phone_maps: p.phoneNumber || '',\n      website: website,\n      address: p.address || '',\n      rating: p.rating || '',\n      reviews: p.ratingCount || '',\n      search_query: q,\n      can_scrape: canScrape,\n      gl: gl,\n      hl: hl\n    } });\n  }\n}\nreturn out;"
+      },
+      "id": "28c5bc3e-55a4-4320-b0d5-cde1ed3d223d",
+      "name": "Flatten Places",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.can_scrape }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "e66288e6-ba4b-44a5-a984-8dcc3964d66d"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3330e5b5-be89-46e1-8d90-a1871c511da8",
+      "name": "Has Scrapable Website?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const PRE_MIN = 30;\nconst NEED_MIN = 20;\nconst MAX_REVIEW_CHECKS = 450;\nconst fit = /zahnarzt|zahnmedizin|dental|kieferorthop|arztpraxis|hausarzt|facharzt|praxis|klinik|physiotherap|ergotherap|osteopath|tierarzt|tierklinik|rechtsanw|anwalt|anwält|kanzlei|steuerberat|notar|immobilien|makler|hausverwaltung|sanitär|heizung|klempner|installateur|notdienst|schlüsseldienst|elektriker|elektro|kfz|werkstatt|autohaus|reifen|fahrschule|real estate|estate agen|property manag|dentist|clinic|law firm|attorney|plumb|locksmith|auto repair|veterinar/i;\nfunction calc(j, rc) {\n  let need = 0, timing = 0, reach = 0;\n  const sig = [];\n  if (rc >= 2) { need += 40; sig.push('Reviews complain about unanswered calls (' + rc + ')'); }\n  else if (rc === 1) { need += 30; sig.push('A review complains about unanswered calls'); }\n  if (fit.test(String(j.category) + ' ' + String(j.name) + ' ' + String(j.niche))) { need += 20; sig.push('High-call-volume industry'); }\n  if (j.appointment_driven) { need += 10; sig.push('Appointment-driven'); }\n  if (j.call_cta) { need += 10; sig.push('Phone-first calls to action'); }\n  if (j.emergency_service) { need += 10; sig.push('Emergency or after-hours service'); }\n  if (j.claims_24_7 && rc > 0) { need += 10; sig.push('Claims round-the-clock availability but reviews say calls go unanswered'); }\n  if (String(j.phones_website || '').indexOf(',') > -1) need += 5;\n  if (j.hiring_role) { timing += 30; sig.push('Hiring: ' + j.hiring_role); }\n  if (j.lead_gen_cta) { timing += 20; sig.push('Actively seeking enquiries'); }\n  const rr = Number(j.recent_reviews_90d || 0);\n  if (rr >= 5) { timing += 15; sig.push('Steady flow of new reviews'); } else if (rr >= 2) { timing += 8; }\n  if (j.multi_location) { timing += 10; sig.push('Multiple locations'); }\n  if (String(j.personal_emails || '').trim()) { reach += 60; sig.push('Direct (personal-looking) email found'); }\n  else if (String(j.emails || '').trim()) { reach += 25; }\n  if (!j.existing_answering) reach += 20;\n  if (j.chat_widget) { reach -= 10; sig.push('Already has a chat widget'); }\n  return { need: Math.min(need, 100), timing: Math.min(timing, 100), reach: Math.max(0, Math.min(reach, 100)), sig: sig };\n}\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json;\n  if (!String(j.emails || '').trim()) continue;\n  if (j.existing_answering) continue;\n  const c = calc(j, 0);\n  if (c.need < NEED_MIN || c.reach < 25) continue;\n  const pre = Math.round(0.5 * c.need + 0.25 * c.timing + 0.25 * c.reach);\n  if (pre < PRE_MIN) continue;\n  out.push({ json: Object.assign({}, j, { pre_score: pre }) });\n}\nout.sort(function (a, b) { return b.json.pre_score - a.json.pre_score; });\nreturn out.slice(0, MAX_REVIEW_CHECKS);"
+      },
+      "id": "4831d2a7-96f4-46b8-a2c3-1a82cb9a3a79",
+      "name": "Pre-Score and Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/reviews",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ placeId: $json.place_id, gl: $json.gl, hl: $json.hl, sortBy: 'newest' }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          }
+        }
+      },
+      "id": "d825bf37-6e29-48df-935f-4381e6d17b6c",
+      "name": "Fetch Reviews",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2160,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_SERPER_CREDENTIAL_ID",
+          "name": "Serper API Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const place = $('Pre-Score and Filter').item.json;\nconst reviews = Array.isArray($json.reviews) ? $json.reviews : [];\nconst neg = /(not|never|don.?t|doesn.?t|didn.?t|no one|nobody|can.?t|cannot|won.?t|unable)[^.]{0,40}(pick|answer|respond to|return)[^.]{0,30}(call|phone|line)/i;\nconst neg2 = /(call|phone|line)s?[^.]{0,30}(never|unanswered|nobody|no one|not (being )?(picked|answered))/i;\nconst misc = /unreachable|not reachable|phone (is )?(off|switched)|(nobody|no one) (picks|answers)|never (picks|answers|answered)|rings but|no (response or )?answering/i;\nconst de = /niemand (geht|ging|nimmt|nahm) (ans telefon|ab|ran)|(keiner|niemand) (geht|ging) (ran|ans telefon|ab)|nie erreichbar|nicht erreichbar|telefonisch (kaum|nicht|schwer) erreichbar|kein r(ue|ü)ckruf|ruft nie zur(ue|ü)ck|geht keiner ran|niemand erreichbar/i;\nconst pos = /shock|surprised|impressed|amazing|answered (right )?away|picked up (right )?away|can.?t beat|immer erreichbar|gut erreichbar/i;\nfunction ageDays(r) {\n  const iso = r.isoDate || r.iso_date || '';\n  if (iso) { const d = Date.parse(iso); if (!isNaN(d)) return Math.floor((Date.now() - d) / 86400000); }\n  const s = String(r.date || r.relativeDate || r.time || '').toLowerCase();\n  const m = s.match(/([0-9]+|an?|ein|eine|einem|einer|einen) (second|minute|hour|day|week|month|year|sekunde|stunde|tag|woche|monat|jahr)/);\n  if (!m) return -1;\n  const n = /^[0-9]+$/.test(m[1]) ? Number(m[1]) : 1;\n  const u = m[2];\n  if (/^(second|minute|hour|sekunde|stunde)/.test(u)) return 0;\n  if (/^(day|tag)/.test(u)) return n;\n  if (/^(week|woche)/.test(u)) return n * 7;\n  if (/^(month|monat)/.test(u)) return n * 30;\n  return n * 365;\n}\nconst hits = [];\nlet recent = 0;\nlet latest = -1;\nfor (const r of reviews) {\n  const t = String(r.snippet || r.text || '');\n  if (t && (neg.test(t) || neg2.test(t) || misc.test(t) || de.test(t)) && !pos.test(t)) hits.push(t);\n  const a = ageDays(r);\n  if (a >= 0) {\n    if (a <= 90) recent += 1;\n    if (latest < 0 || a < latest) latest = a;\n  }\n}\nreturn { json: Object.assign({}, place, {\n  reviews_checked: reviews.length,\n  review_complaints: hits.length,\n  complaint_evidence: hits.length ? hits[0].slice(0, 200) : '',\n  recent_reviews_90d: recent,\n  latest_review_age_days: latest >= 0 ? latest : ''\n}) };"
+      },
+      "id": "7b8b9dc6-45c1-453e-9b18-71513437dc9d",
+      "name": "Check Reviews",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const MIN_SCORE = 35;\nconst NEED_MIN = 20;\nconst fit = /zahnarzt|zahnmedizin|dental|kieferorthop|arztpraxis|hausarzt|facharzt|praxis|klinik|physiotherap|ergotherap|osteopath|tierarzt|tierklinik|rechtsanw|anwalt|anwält|kanzlei|steuerberat|notar|immobilien|makler|hausverwaltung|sanitär|heizung|klempner|installateur|notdienst|schlüsseldienst|elektriker|elektro|kfz|werkstatt|autohaus|reifen|fahrschule|real estate|estate agen|property manag|dentist|clinic|law firm|attorney|plumb|locksmith|auto repair|veterinar/i;\nfunction calc(j, rc) {\n  let need = 0, timing = 0, reach = 0;\n  const sig = [];\n  if (rc >= 2) { need += 40; sig.push('Reviews complain about unanswered calls (' + rc + ')'); }\n  else if (rc === 1) { need += 30; sig.push('A review complains about unanswered calls'); }\n  if (fit.test(String(j.category) + ' ' + String(j.name) + ' ' + String(j.niche))) { need += 20; sig.push('High-call-volume industry'); }\n  if (j.appointment_driven) { need += 10; sig.push('Appointment-driven'); }\n  if (j.call_cta) { need += 10; sig.push('Phone-first calls to action'); }\n  if (j.emergency_service) { need += 10; sig.push('Emergency or after-hours service'); }\n  if (j.claims_24_7 && rc > 0) { need += 10; sig.push('Claims round-the-clock availability but reviews say calls go unanswered'); }\n  if (String(j.phones_website || '').indexOf(',') > -1) need += 5;\n  if (j.hiring_role) { timing += 30; sig.push('Hiring: ' + j.hiring_role); }\n  if (j.lead_gen_cta) { timing += 20; sig.push('Actively seeking enquiries'); }\n  const rr = Number(j.recent_reviews_90d || 0);\n  if (rr >= 5) { timing += 15; sig.push('Steady flow of new reviews'); } else if (rr >= 2) { timing += 8; }\n  if (j.multi_location) { timing += 10; sig.push('Multiple locations'); }\n  if (String(j.personal_emails || '').trim()) { reach += 60; sig.push('Direct (personal-looking) email found'); }\n  else if (String(j.emails || '').trim()) { reach += 25; }\n  if (!j.existing_answering) reach += 20;\n  if (j.chat_widget) { reach -= 10; sig.push('Already has a chat widget'); }\n  return { need: Math.min(need, 100), timing: Math.min(timing, 100), reach: Math.max(0, Math.min(reach, 100)), sig: sig };\n}\nconst keep = ['place_id', 'name', 'niche', 'category', 'country', 'city', 'area', 'website', 'phone_maps', 'address', 'rating', 'reviews', 'review_complaints', 'complaint_evidence', 'recent_reviews_90d', 'latest_review_age_days', 'appointment_driven', 'online_booking', 'call_cta', 'lead_gen_cta', 'emergency_service', 'claims_24_7', 'multi_location', 'chat_widget', 'existing_answering', 'hiring_role', 'hiring_evidence', 'personal_emails', 'generic_emails', 'emails', 'phones_website', 'team_url', 'contact_url', 'careers_url', 'search_query'];\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json;\n  if (!String(j.emails || '').trim()) continue;\n  if (j.existing_answering) continue;\n  const rc = Number(j.review_complaints || 0);\n  const c = calc(j, rc);\n  if (c.need < NEED_MIN || c.reach < 25) continue;\n  const score = Math.round(0.5 * c.need + 0.25 * c.timing + 0.25 * c.reach);\n  if (score < MIN_SCORE) continue;\n  const o = {};\n  for (const k of keep) { o[k] = (j[k] === undefined || j[k] === null) ? '' : j[k]; }\n  o.need_score = c.need;\n  o.timing_score = c.timing;\n  o.reach_score = c.reach;\n  o.score = score;\n  o.tier = score >= 65 ? 'A' : (score >= 50 ? 'B' : 'C');\n  o.signals = c.sig.join('; ');\n  o.outreach_reason = c.sig.slice(0, 4).join(' + ');\n  out.push({ json: o });\n}\nreturn out;"
+      },
+      "id": "4fe30a38-779a-42db-814a-da35ec244c97",
+      "name": "Score and Filter Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "place_id"
+          ],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": true,
+              "display": true,
+              "displayName": "place_id",
+              "id": "place_id",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {}
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "be104534-10d8-4b43-babc-9105be86e34a",
+      "name": "Save Leads to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2880,
+        96
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_SUBWORKFLOW_ID",
+          "mode": "list",
+          "cachedResultName": "Scan Website (sub-workflow for Lead Finder)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "95cf68aa-a630-49d9-9750-7947a71eaa6e",
+      "name": "Scan Website (batch)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1376,
+        304
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "batchSize": 10,
+        "options": {}
+      },
+      "id": "97c415da-9b59-4955-8bb0-1ca100905da3",
+      "name": "Loop Over Businesses",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1200,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Build Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Search Queries": {
+      "main": [
+        [
+          {
+            "node": "Serper Maps Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Serper Maps Search": {
+      "main": [
+        [
+          {
+            "node": "Flatten Places",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten Places": {
+      "main": [
+        [
+          {
+            "node": "Has Scrapable Website?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Scrapable Website?": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Businesses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pre-Score and Filter": {
+      "main": [
+        [
+          {
+            "node": "Fetch Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Reviews": {
+      "main": [
+        [
+          {
+            "node": "Check Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Reviews": {
+      "main": [
+        [
+          {
+            "node": "Score and Filter Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score and Filter Leads": {
+      "main": [
+        [
+          {
+            "node": "Save Leads to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Website (batch)": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Businesses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Businesses": {
+      "main": [
+        [
+          {
+            "node": "Pre-Score and Filter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scan Website (batch)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}

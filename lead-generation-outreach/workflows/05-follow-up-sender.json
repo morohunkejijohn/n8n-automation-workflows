@@ -1,0 +1,261 @@
+{
+  "name": "Follow Up Sender",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "FOLLOW-UP WORKFLOW\n\nWHAT IT DOES\nLooks at emails sent in the last 10 days to leads marked \"sent\" in your Leads sheet. If nobody has replied and enough days have passed, it writes a short follow-up and sends it with the same subject.\n- Follow-up 1: sent ~3 days after the first email with one new idea and one easy question.\n- Follow-up 2: sent 3+ days after follow-up 1 as a polite closing note.\n- Stops automatically after 2 follow-ups, on any reply, or on bounce.",
+        "height": 420,
+        "width": 520
+      },
+      "id": "4f3faeaf-a0f6-4c19-90d8-f931b4919eb6",
+      "name": "Read Me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, 48]
+    },
+    {
+      "parameters": {},
+      "id": "81b74f56-f627-4030-8830-715b01332e9d",
+      "name": "Test Run Now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [704, 320]
+    },
+    {
+      "parameters": {
+        "documentId": { "__rl": true, "mode": "list", "value": "YOUR_GOOGLE_SHEET_ID", "cachedResultName": "Leads" },
+        "sheetName": { "__rl": true, "mode": "list", "value": "gid=0", "cachedResultName": "Leads" },
+        "options": {}
+      },
+      "id": "f9de1334-0863-49d5-bc69-48f5308b7947",
+      "name": "Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [928, 240],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": { "googleSheetsOAuth2Api": { "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID", "name": "Google Sheets account" } }
+    },
+    {
+      "parameters": { "operation": "getAll", "limit": 300, "filters": { "q": "in:sent newer_than:10d" } },
+      "id": "6f6a7094-90a7-4665-95c9-fc5cdeaa5eb4",
+      "name": "Get Sent 10d",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1152, 240],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": { "gmailOAuth2": { "id": "YOUR_GMAIL_CREDENTIAL_ID", "name": "YOUR_GMAIL_ACCOUNT" } }
+    },
+    {
+      "parameters": { "operation": "getAll", "limit": 300, "filters": { "q": "in:sent older_than:10d newer_than:21d" } },
+      "id": "55eba789-2185-4d71-b883-cd4b13671868",
+      "name": "Get Sent 10-21d",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1360, 240],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": { "gmailOAuth2": { "id": "YOUR_GMAIL_CREDENTIAL_ID", "name": "YOUR_GMAIL_ACCOUNT" } }
+    },
+    {
+      "parameters": { "operation": "getAll", "limit": 300, "filters": { "q": "in:sent newer_than:3d" } },
+      "id": "f0543bc2-bc33-41ba-a91a-47aa2e9de790",
+      "name": "Get Sent 3d",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1584, 240],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": { "gmailOAuth2": { "id": "YOUR_GMAIL_CREDENTIAL_ID", "name": "YOUR_GMAIL_ACCOUNT" } }
+    },
+    {
+      "parameters": { "operation": "getAll", "limit": 100, "filters": { "q": "from:(mailer-daemon OR postmaster) newer_than:10d" } },
+      "id": "547f2f7a-fc43-4886-b468-6c75ec19b2f5",
+      "name": "Get Bounces",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1808, 240],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": { "gmailOAuth2": { "id": "YOUR_GMAIL_CREDENTIAL_ID", "name": "YOUR_GMAIL_ACCOUNT" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const CONFIG = {\n  dry_run: true,\n  max_per_run: 50,\n  sender_name: 'Morohunkeji John',\n  footer_en: 'Not relevant? Just reply no and I will not email you again.',\n  footer_de: 'Kein Interesse? Antworten Sie einfach mit Nein, dann schreibe ich Ihnen nicht erneut.',\n  skip_domains: ['cliffordchance.com', 'national.co.uk']\n};\nconst FREE = /^(gmail|googlemail|yahoo|hotmail|outlook|live|aol|icloud|me|msn|proton|protonmail|gmx|web)[.]/i;\nfunction nodeItems(name) { try { return $(name).all().map(function (i) { return i.json || {}; }); } catch (e) { return []; } }\nfunction hv(m, name) {\n  const lname = name.toLowerCase();\n  if (m[name] !== undefined && m[name] !== null) return m[name];\n  if (m[lname] !== undefined && m[lname] !== null) return m[lname];\n  const arr = (m.payload && m.payload.headers) || m.headers;\n  if (Array.isArray(arr)) { for (const h of arr) { if (String(h.name).toLowerCase() === lname) return h.value; } }\n  else if (arr && typeof arr === 'object') { for (const k of Object.keys(arr)) { if (k.toLowerCase() === lname) return arr[k]; } }\n  return undefined;\n}\nfunction flat(v) {\n  if (v === undefined || v === null) return '';\n  if (typeof v === 'string') return v;\n  if (Array.isArray(v)) return v.map(flat).join(', ');\n  if (typeof v === 'object') { if (v.text) return String(v.text); if (v.value) return flat(v.value); if (v.address) return String(v.address); return JSON.stringify(v); }\n  return String(v);\n}\nfunction emails(v) { return (flat(v).match(/[a-z0-9._%+'-]+@[a-z0-9.-]+[.][a-z]{2,}/gi) || []).map(function (x) { return x.toLowerCase(); }); }\nfunction realMsg(m) { return m && (m.id || m.threadId); }\nconst sent10 = nodeItems('Get Sent 10d').filter(realMsg);\nconst sentOld = nodeItems('Get Sent 10-21d').filter(realMsg);\nconst sent3 = nodeItems('Get Sent 3d').filter(realMsg);\nconst bounces = nodeItems('Get Bounces').filter(realMsg);\nconst leadRows = nodeItems('Read Leads');\nconst leads = {};\nfor (const r of leadRows) {\n  const e = String(r.email_to || '').trim().toLowerCase();\n  if (!e || !/^sent/i.test(String(r.email_status || ''))) continue;\n  if (!leads[e]) leads[e] = r;\n}\nconst agg = {}; const myFrom = {};\nfunction slot(a) { return agg[a] || (agg[a] = { nNew: 0, nOld: 0, subject: '' }); }\nfunction cleanSubject(x) { return String(x || '').replace(/^(\\s*(re|aw|sv)\\s*:\\s*)+/i, ''); }\nfor (const m of sent10) {\n  emails(hv(m, 'From')).forEach(function (a) { myFrom[a] = (myFrom[a] || 0) + 1; });\n  for (const a of emails(hv(m, 'To'))) { const g = slot(a); g.nNew++; if (!g.subject) g.subject = cleanSubject(flat(hv(m, 'Subject'))); }\n}\nfor (const m of sentOld) {\n  for (const a of emails(hv(m, 'To'))) { const g = slot(a); g.nOld++; if (!g.subject) g.subject = cleanSubject(flat(hv(m, 'Subject'))); }\n}\nconst recent = new Set();\nfor (const m of sent3) { for (const a of emails(hv(m, 'To'))) recent.add(a); }\nconst bounceBlob = JSON.stringify(bounces).toLowerCase();\nconst myAddrs = Object.keys(myFrom);\nconst rows = []; let dueCount = 0;\nfor (const a of Object.keys(agg)) {\n  const lead = leads[a];\n  if (!lead) continue;\n  const g = agg[a];\n  const total = g.nNew + g.nOld;\n  let step = 0; let reason = '';\n  const domA = a.split('@')[1] || '';\n  if (CONFIG.skip_domains.indexOf(domA) > -1) reason = 'on your skip list';\n  else if (bounceBlob.indexOf(a) > -1) reason = 'the address bounced';\n  else if (g.nNew === 0) reason = 'your first email to them is older than 10 days';\n  else if (total >= 3) reason = 'already followed up twice';\n  else if (recent.has(a)) reason = 'you sent them something in the last 3 days (too soon)';\n  else if (total === 2) step = 2;\n  else step = 1;\n  let due = step > 0;\n  if (due && dueCount >= CONFIG.max_per_run) { due = false; reason = 'over limit'; }\n  if (due) { dueCount++; reason = step === 1 ? 'first follow-up is due' : 'second follow-up is due'; }\n  const dom = a.split('@')[1] || '';\n  rows.push({ json: {\n    due: due, reason: reason, step: step, to: a, subject: g.subject, orig_subject: g.subject,\n    lead_name: lead.name || '', facts: lead.research_facts || '', owner: lead.research_owner || '',\n    email_body: lead.email_body || '', country: lead.country || '', place_id: lead.place_id || '',\n    reply_query: (FREE.test(dom) ? 'from:' + a : 'from:' + dom) + ' newer_than:21d',\n    my_addresses: myAddrs, dry_run: CONFIG.dry_run, sender_name: CONFIG.sender_name, footer_en: CONFIG.footer_en, footer_de: CONFIG.footer_de\n  } });\n}\nif (!rows.length) return [{ json: { due: false, step: 0, reason: 'No due follow-ups.' } }];\nreturn rows;\n"
+      },
+      "id": "7331671f-c898-4d66-911d-664a74a676ed",
+      "name": "Find Due Follow-ups",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1984, 240]
+    },
+    {
+      "parameters": { "conditions": { "boolean": [{ "value1": "={{ $json.due }}", "value2": true }] } },
+      "id": "49a59d99-4b33-4f49-8e59-eab9dc8e920e",
+      "name": "Due?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [2096, 576]
+    },
+    {
+      "parameters": {},
+      "id": "84dac120-a72f-428b-8d2e-1ec2c6deee32",
+      "name": "Not Due",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [2384, 480]
+    },
+    {
+      "parameters": { "operation": "getAll", "limit": 10, "filters": { "q": "={{ $json.reply_query }}" } },
+      "id": "a660bce6-d313-4540-b9c7-1ddc7072676a",
+      "name": "Check Replies",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [2240, 160],
+      "alwaysOutputData": true,
+      "credentials": { "gmailOAuth2": { "id": "YOUR_GMAIL_CREDENTIAL_ID", "name": "YOUR_GMAIL_ACCOUNT" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const FREE = /^(gmail|googlemail|yahoo|hotmail|outlook|live|aol|icloud|me|msn|proton|protonmail|gmx|web)[.]/i;\nfunction hv(m, name) {\n  const lname = name.toLowerCase();\n  if (m[name] !== undefined && m[name] !== null) return m[name];\n  if (m[lname] !== undefined && m[lname] !== null) return m[lname];\n  const arr = (m.payload && m.payload.headers) || m.headers;\n  if (Array.isArray(arr)) { for (const h of arr) { if (String(h.name).toLowerCase() === lname) return h.value; } }\n  else if (arr && typeof arr === 'object') { for (const k of Object.keys(arr)) { if (k.toLowerCase() === lname) return arr[k]; } }\n  return undefined;\n}\nfunction flat(v) {\n  if (v === undefined || v === null) return '';\n  if (typeof v === 'string') return v;\n  if (Array.isArray(v)) return v.map(flat).join(', ');\n  if (typeof v === 'object') { if (v.text) return String(v.text); if (v.value) return flat(v.value); if (v.address) return String(v.address); return JSON.stringify(v); }\n  return String(v);\n}\nfunction emails(v) { return (flat(v).match(/[a-z0-9._%+'-]+@[a-z0-9.-]+[.][a-z]{2,}/gi) || []).map(function (x) { return x.toLowerCase(); }); }\nconst due = $('Find Due Follow-ups').all().map(function (i) { return i.json; }).filter(function (j) { return j.due === true; });\nconst mine = {};\ndue.forEach(function (j) { (j.my_addresses || []).forEach(function (a) { mine[a] = true; }); });\nconst msgs = $input.all().map(function (i) { return i.json || {}; }).filter(function (m) { return m.id || m.threadId; });\nconst replyFrom = new Set(); const replyDomains = new Set();\nfor (const m of msgs) {\n  const fr = emails(hv(m, 'From')).filter(function (a) { return !mine[a]; });\n  fr.forEach(function (a) { replyFrom.add(a); const d = a.split('@')[1]; if (d && !FREE.test(d)) replyDomains.add(d); });\n}\nconst out = [];\nfor (const j of due) {\n  const dom = String(j.to).split('@')[1] || '';\n  const replied = replyFrom.has(j.to) || (!FREE.test(dom) && replyDomains.has(dom));\n  if (!replied) out.push({ json: j });\n}\nreturn out;\n"
+      },
+      "id": "8f2e76b6-3b64-4346-9e27-8880cb547c86",
+      "name": "Drop Replied",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2464, 160]
+    },
+    {
+      "parameters": { "options": {} },
+      "id": "df782698-5153-49cd-a985-39e52835df95",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [2688, 160]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const j = $json;\nconst NL = String.fromCharCode(10);\nconst key = String(j.threadId || j.to || '');\nlet h = 0;\nfor (let k = 0; k < key.length; k++) { h = (h * 31 + key.charCodeAt(k)) % 99991; }\nconst body0 = String(j.email_body || '');\nconst paras0 = body0.split(NL + NL);\nlet greeting = String(paras0[0] || '').trim();\nconst german = /^(guten tag|hallo|sehr geehrte)/i.test(greeting) || /german|deutsch|austria|osterreich|österreich|switzerland|schweiz/i.test(String(j.country || ''));\nif (!/^(hi|hello|dear|guten tag|hallo|sehr geehrte)[^\\n]{0,60},$/i.test(greeting)) { greeting = german ? 'Guten Tag,' : 'Hi there,'; }\nlet si = -1;\nfor (let k = 0; k < paras0.length; k++) { if (/^(best|viele gr)/i.test(paras0[k])) { si = k; } }\nconst origQ = si > 0 ? String(paras0[si - 1]).trim() : '';\nconst qEn = ['Is the gap more after hours, or during the busy hours of the day?', 'Would a text summary of each call be more useful to you, or an email?', 'Who would need to say yes to something like this on your side?', 'Which part of covering the phone is hardest right now?', 'Does this sound close to how calls reach you today?'];\nconst qDe = ['Welcher Teil der Telefonannahme ist bei Ihnen am schwersten abzudecken?', 'Fehlt es eher außerhalb der Öffnungszeiten oder in den Stoßzeiten tagsüber?', 'Wer müsste bei Ihnen so etwas freigeben?'];\nconst closeEn = ['I will stop writing after this one. If handling the phone ever becomes a headache, just reply and I will pick it up from there.', 'This is my last note on this. If it ever makes sense to talk about your phone calls, a quick reply is all it takes.', 'I do not want to fill your inbox, so this is my last message. If the idea is ever useful, just reply and I will take it from there.'];\nconst closeDe = ['Ich schreibe Ihnen danach nicht mehr. Falls die Telefonannahme einmal zum Thema wird, genügt eine kurze Antwort, und ich melde mich.', 'Das ist meine letzte Nachricht dazu. Wenn es irgendwann passt, über Ihre Anrufe zu sprechen, reicht eine kurze Antwort.'];\nconst qs = german ? qDe : qEn;\nlet qi = h % qs.length;\nif (qs[qi] === origQ) { qi = (qi + 1) % qs.length; }\nconst question = qs[qi];\nconst cl = german ? closeDe : closeEn;\nconst closingNote = cl[Math.floor(h / 3) % cl.length];\nconst openers = ['One more idea:', 'Another idea:', 'Here is a second idea:'];\nconst nexts = ['Then it could', 'After that it could', 'From there it could'];\nconst outcomes = ['book the next free time with the right person', 'text the details to the right person on staff', 'email a short summary to the right person', 'offer the caller a time to be called back'];\nconst opener = openers[Math.floor(h / 7) % openers.length];\nconst nextOpen = nexts[Math.floor(h / 5) % nexts.length];\nconst outcome = outcomes[Math.floor(h / 11) % outcomes.length];\nlet groq_body;\nif (Number(j.step) === 2) {\n  groq_body = { model: 'openai/gpt-oss-120b', temperature: 0.3, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: 'Reply with exactly this JSON and nothing else: {\"skip\": false}' }] };\n} else {\n  const system = `You write a very short follow-up to an email that got no reply. Return ONLY JSON: {\"skip\": false, \"idea\": \"...\"} or {\"skip\": true, \"reason\": \"...\"}.`;\n  const user = 'BUSINESS: ' + String(j.lead_name || '') + NL + 'FACTS: ' + String(j.facts || '') + NL + NL + 'ORIGINAL EMAIL:' + NL + body0;\n  groq_body = { model: 'openai/gpt-oss-120b', temperature: 0.3, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };\n}\nreturn { json: Object.assign({}, j, { groq_body: groq_body, greeting: greeting, german: german, question: question, closing_note: closingNote, opener: opener }) };\n"
+      },
+      "id": "34afa2cf-fd53-4d73-9159-79a679361a34",
+      "name": "Build Follow-up Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2912, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({}, $json.groq_body, { model: 'openai/gpt-oss-120b', reasoning_effort: 'low', temperature: 0.3 })) }}",
+        "options": { "timeout": 60000 }
+      },
+      "id": "02e9d31e-1896-4232-ad38-58bdea063a20",
+      "name": "Groq Write",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [3120, 240],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": { "httpBearerAuth": { "id": "YOUR_GROQ_CREDENTIAL_ID", "name": "Groq API Key" } },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const c = $json.choices && $json.choices[0] && $json.choices[0].message && $json.choices[0].message.content;\nreturn { json: { text: typeof c === 'string' ? c : '' } };"
+      },
+      "id": "2ac71207-b6b6-4fe7-9d2d-550479bf8fb5",
+      "name": "Read Groq Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3344, 240]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const ctx = $('Build Follow-up Request').item.json;\nconst NL = String.fromCharCode(10);\nconst german = ctx.german === true;\nconst first = String(ctx.sender_name || '').split(' ')[0];\nconst footer = String((german ? ctx.footer_de : ctx.footer_en) || ctx.footer || '').trim();\nfunction result(ok, reason, body) {\n  return { json: { to: ctx.to, subject: ctx.subject, body: body || '', threadId: ctx.threadId, step: ctx.step, lead_name: ctx.lead_name, ok: ok, reason: reason, dry_run: ctx.dry_run === true, send: ok === true && ctx.dry_run !== true } };\n}\nfunction assemble(middle) {\n  return ctx.greeting + NL + NL + middle + NL + NL + (german ? 'Viele Grüße,' : 'Best,') + NL + first + (footer ? NL + NL + footer : '');\n}\nif (Number(ctx.step) === 2) { return result(true, 'second follow-up ready', assemble(ctx.closing_note)); }\nconst raw = String($json.text || '');\nlet data = null;\ntry { data = JSON.parse(raw); } catch (e) {\n  const a = raw.indexOf('{'); const b = raw.lastIndexOf('}');\n  if (a > -1 && b > a) { try { data = JSON.parse(raw.slice(a, b + 1)); } catch (e2) { data = null; } }\n}\nif (!data) return result(false, 'could not read model output');\nif (data.skip === true) return result(false, 'model skipped: ' + String(data.reason || 'facts too thin'));\nlet idea = String(data.idea || '').replace(/[‐‑]/g, '-').replace(/\\s*[—–]\\s*/g, ', ').replace(/ - /g, ', ').replace(/\\s+/g, ' ').trim();\nif (!idea) return result(false, 'empty idea');\nreturn result(true, 'first follow-up ready', assemble(idea + NL + NL + ctx.question));\n"
+      },
+      "id": "c5e2b6ff-2593-4fce-9caf-e86b0a5fb175",
+      "name": "Parse Follow-up",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3568, 240]
+    },
+    {
+      "parameters": { "conditions": { "boolean": [{ "value1": "={{ $json.send }}", "value2": true }] } },
+      "id": "dd419b16-ce19-4287-be27-56861533c73a",
+      "name": "Send Now?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [3792, 240]
+    },
+    {
+      "parameters": { "sendTo": "={{ $json.to }}", "subject": "={{ $json.subject }}", "emailType": "text", "message": "={{ $json.body }}", "options": { "appendAttribution": false } },
+      "id": "8607fb01-b0a7-40a5-9e6f-01856969939e",
+      "name": "Send Follow-up",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [4000, 160],
+      "credentials": { "gmailOAuth2": { "id": "YOUR_GMAIL_CREDENTIAL_ID", "name": "YOUR_GMAIL_ACCOUNT" } }
+    },
+    {
+      "parameters": { "amount": 45 },
+      "id": "7c918771-a1d1-4c25-8e62-81cd4bdd2e38",
+      "name": "Pause",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4224, 160]
+    },
+    {
+      "parameters": {},
+      "id": "9786d135-8767-412b-b50a-f38f301f54dd",
+      "name": "Not Sent",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [4000, 368]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map(function (i) { return i.json || {}; });\nlet sent = 0; let held = 0; const blocked = [];\nfor (const j of items) {\n  if (j.ok === false) blocked.push({ to: j.to, business: j.lead_name, why: j.reason });\n  else if (j.ok === true && j.send === false) held++;\n  else if (j.id || j.threadId) sent++;\n}\nreturn [{ json: { summary: sent + ' sent, ' + blocked.length + ' blocked, ' + held + ' held (dry run)', sent: sent, blocked: blocked.length, held_back: held, blocked_list: blocked } }];\n"
+      },
+      "id": "3322c749-7466-4b12-bb5a-156115d5b6b3",
+      "name": "Run Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2912, 0]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Test Run Now": { "main": [[{ "node": "Read Leads", "type": "main", "index": 0 }]] },
+    "Read Leads": { "main": [[{ "node": "Get Sent 10d", "type": "main", "index": 0 }]] },
+    "Get Sent 10d": { "main": [[{ "node": "Get Sent 10-21d", "type": "main", "index": 0 }]] },
+    "Get Sent 10-21d": { "main": [[{ "node": "Get Sent 3d", "type": "main", "index": 0 }]] },
+    "Get Sent 3d": { "main": [[{ "node": "Get Bounces", "type": "main", "index": 0 }]] },
+    "Get Bounces": { "main": [[{ "node": "Find Due Follow-ups", "type": "main", "index": 0 }]] },
+    "Find Due Follow-ups": { "main": [[{ "node": "Due?", "type": "main", "index": 0 }]] },
+    "Due?": { "main": [[{ "node": "Check Replies", "type": "main", "index": 0 }], [{ "node": "Not Due", "type": "main", "index": 0 }]] },
+    "Check Replies": { "main": [[{ "node": "Drop Replied", "type": "main", "index": 0 }]] },
+    "Drop Replied": { "main": [[{ "node": "Loop Over Items", "type": "main", "index": 0 }]] },
+    "Loop Over Items": { "main": [[{ "node": "Run Summary", "type": "main", "index": 0 }], [{ "node": "Build Follow-up Request", "type": "main", "index": 0 }]] },
+    "Build Follow-up Request": { "main": [[{ "node": "Groq Write", "type": "main", "index": 0 }]] },
+    "Groq Write": { "main": [[{ "node": "Read Groq Reply", "type": "main", "index": 0 }]] },
+    "Read Groq Reply": { "main": [[{ "node": "Parse Follow-up", "type": "main", "index": 0 }]] },
+    "Parse Follow-up": { "main": [[{ "node": "Send Now?", "type": "main", "index": 0 }]] },
+    "Send Now?": { "main": [[{ "node": "Send Follow-up", "type": "main", "index": 0 }], [{ "node": "Not Sent", "type": "main", "index": 0 }]] },
+    "Send Follow-up": { "main": [[{ "node": "Pause", "type": "main", "index": 0 }]] },
+    "Pause": { "main": [[{ "node": "Loop Over Items", "type": "main", "index": 0 }]] },
+    "Not Sent": { "main": [[{ "node": "Loop Over Items", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "binaryMode": "separate" },
+  "tags": []
+}

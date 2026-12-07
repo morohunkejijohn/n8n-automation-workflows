@@ -1,0 +1,275 @@
+{
+  "name": "Scan Website (sub-workflow for Lead Finder)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "c56adda3-71b3-4d6b-a19d-c7af8bb08bbd",
+      "name": "Start Scan",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.website }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 500
+            }
+          },
+          "allowUnauthorizedCerts": true,
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "5744f42a-50a3-432e-bb54-368f7ed0ec3b",
+      "name": "Fetch Homepage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        368,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const place = $('Start Scan').item.json;\nconst html = String($json.data || '').slice(0, 300000);\nconst site = place.website;\nlet origin = site;\nconst m = site.match(/^https?:[/][/][^/]+/);\nif (m) origin = m[0];\nconst host = origin.replace(/^https?:[/][/]/, '').replace(/^www[.]/, '');\nconst links = [];\nconst re = /href=[\"']([^\"'#]+)[\"']/gi;\nlet x;\nwhile ((x = re.exec(html)) !== null) { links.push(x[1].trim()); }\nfunction abs(h) {\n  if (/^(mailto|tel|javascript|data):/i.test(h)) return '';\n  if (/[.](pdf|jpe?g|png|gif|svg|webp|css|js|zip|docx?)([?]|$)/i.test(h)) return '';\n  if (/^https?:[/][/]/i.test(h)) {\n    const hh = h.replace(/^https?:[/][/]/i, '').replace(/^www[.]/i, '');\n    return hh.indexOf(host) === 0 ? h : '';\n  }\n  if (h.indexOf('//') === 0) return '';\n  if (h.charAt(0) === '/') return origin + h;\n  return origin + '/' + h;\n}\nconst uniq = [];\nfor (const h of links) {\n  const u = abs(h);\n  if (u && uniq.indexOf(u) === -1) uniq.push(u);\n}\nfunction pick(patterns) {\n  for (const p of patterns) {\n    for (const u of uniq) {\n      if (p.test(u.toLowerCase())) return u;\n    }\n  }\n  return '';\n}\nconst isDe = /[.]de$/.test(host);\nconst teamUrl = pick([/team|leadership|management|our-people|people|meet|vorstand|geschaeftsfuehrung|ueber-uns|uber-uns|about/]) || (origin + '/about');\nconst contactUrl = pick([/impressum|imprint|legal-notice/, /contact|kontakt/]) || (origin + (isDe ? '/impressum' : '/contact'));\nconst careersUrl = pick([/karriere|stellenangebot|stellenanzeige|offene-stellen|jobs|career|vacanc|join-us|work-with-us|bewerbung/]) || (origin + (isDe ? '/karriere' : '/careers'));\nreturn { json: Object.assign({}, place, { team_url: teamUrl, contact_url: contactUrl, careers_url: careersUrl }) };"
+      },
+      "id": "b128f3fb-710d-47d1-be01-0e1ba03a0dee",
+      "name": "Find Key Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.team_url }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 500
+            }
+          },
+          "allowUnauthorizedCerts": true,
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "09fbdb91-0083-4d86-abad-d7ccafb0f35f",
+      "name": "Fetch Team Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        848,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $(\"Find Key Pages\").item.json.contact_url }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 500
+            }
+          },
+          "allowUnauthorizedCerts": true,
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "fcc22fcb-2929-4c25-9f1a-8e241d021009",
+      "name": "Fetch Contact Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1088,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $(\"Find Key Pages\").item.json.careers_url }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 500
+            }
+          },
+          "allowUnauthorizedCerts": true,
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "44a1c27d-5adf-4382-929a-83a7a7e13c5a",
+      "name": "Fetch Careers Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1328,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const place = $('Find Key Pages').item.json;\nconst CAP = 150000;\nconst home = String($('Fetch Homepage').item.json.data || '').slice(0, CAP);\nconst team = String($('Fetch Team Page').item.json.data || '').slice(0, CAP);\nconst contact = String($('Fetch Contact Page').item.json.data || '').slice(0, CAP);\nconst careers = String($json.data || '').slice(0, CAP);\nlet html = home + ' ' + team + ' ' + contact + ' ' + careers;\n\n// decode Cloudflare-protected emails (data-cfemail)\nlet decoded = '';\ntry {\n  const cfRe = /data-cfemail=[\"']([0-9a-f]+)[\"']/gi;\n  let cf;\n  while ((cf = cfRe.exec(html)) !== null) {\n    const hex = cf[1];\n    const key = parseInt(hex.slice(0, 2), 16);\n    let s = '';\n    for (let i = 2; i + 1 < hex.length; i += 2) { s += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16) ^ key); }\n    decoded += ' ' + s + ' ';\n  }\n} catch (err) { decoded = ''; }\nhtml = html + ' ' + decoded;\n\nhtml = html.replace(/u00[0-9a-f]{2}/gi, ' ').replace(/%20/g, ' ');\nconst lower = html.toLowerCase();\nconst textOnly = (home + ' ' + team + ' ' + contact).toLowerCase().replace(/<[^>]+>/g, ' ');\nconst careersText = careers.toLowerCase().replace(/<[^>]+>/g, ' ');\nconst host = String(place.website || '').replace(/^https?:[/][/]/i, '').replace(/^www[.]/i, '').replace(/[/].*$/, '').toLowerCase();\n\nconst FREE = /^(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|icloud|aol|gmx|t-online|web|proton|protonmail)[.]/i;\nconst ROLE_TOKENS = ['info', 'contact', 'contacts', 'kontakt', 'hello', 'hallo', 'hi', 'office', 'buero', 'buro', 'mail', 'post', 'praxis', 'kanzlei', 'empfang', 'anmeldung', 'termin', 'termine', 'service', 'services', 'support', 'sales', 'vertrieb', 'admin', 'enquiries', 'enquiry', 'enquires', 'inquiries', 'inquiry', 'reception', 'booking', 'bookings', 'appointments', 'appointment', 'team', 'hr', 'jobs', 'karriere', 'bewerbung', 'datenschutz', 'privacy', 'press', 'presse', 'marketing', 'accounts', 'accounting', 'billing', 'noreply', 'no-reply', 'webmaster', 'submit', 'properties', 'care', 'customerservice', 'general', 'reservations', 'recruitment', 'recruiting', 'careers', 'facilities', 'dataprotection', 'gdpr', 'lettings', 'complaints', 'feedback', 'finance', 'payroll', 'orders', 'quotes', 'estimates', 'emergency', 'sos', 'clinic', 'surgery', 'practice', 'dental', 'legal', 'compliance', 'operations', 'management', 'newbusiness', 'new', 'sales', 'valuations', 'viewings', 'maintenance', 'repairs', 'claims', 'referrals', 'referral'];\nfunction isRoleLocal(local) {\n  if (ROLE_TOKENS.indexOf(local) > -1) return true;\n  const parts = local.split(/[._-]/);\n  for (const p of parts) { if (ROLE_TOKENS.indexOf(p) > -1) return true; }\n  return false;\n}\nconst BAD = /sentry|wixpress|example[.]com|domain[.]com|yourdomain|yourname|you@|user@|@email[.]|[.]com[.]com$|[.](png|jpe?g|gif|svg|webp|css|js|woff2?)$/i;\n\nconst emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:[.][a-zA-Z0-9-]+)*[.][a-zA-Z]{2,}/g;\nconst seen = {};\nconst personal = [];\nconst generic = [];\nfor (const e of (html.match(emailRe) || [])) {\n  const m = e.toLowerCase();\n  if (seen[m] || BAD.test(m)) continue;\n  seen[m] = true;\n  const parts = m.split('@');\n  const local = parts[0];\n  const dom = parts[1];\n  const ownDomain = host && (dom === host || dom.endsWith('.' + host));\n  const freeMail = FREE.test(dom);\n  if (!ownDomain && !freeMail) continue;\n  if (isRoleLocal(local) || freeMail) generic.push(m);\n  else personal.push(m);\n}\n\nconst phones = {};\nconst telRe = /href=[\"']tel:([^\"']+)[\"']/gi;\nlet t;\nwhile ((t = telRe.exec(html)) !== null) {\n  const d = t[1].replace(/%20/g, '').replace(/[^0-9+]/g, '');\n  if (d.length >= 8 && d.length <= 16) phones[d] = true;\n}\nfor (const w of (html.match(/wa[.]me[/][0-9]{8,15}/g) || [])) {\n  phones['+' + w.replace(/[^0-9]/g, '')] = true;\n}\n\nconst onlineBooking = /calendly|doctolib|jameda|terminland|timify|samedi|dentolo|zocdoc|treatwell|setmore|simplybook|tidycal|acuity|online[- ]termin|termin (online )?(buchen|vereinbaren)|jetzt buchen|book (now|online|an appointment)|online booking/.test(lower);\nconst chatWidget = /tawk[.]to|tidio|intercom|crisp[.]chat|livechat|drift[.]com|chatbot|voiceflow/.test(lower);\nconst existingAnswering = /ai receptionist|virtual receptionist|ai phone|voice assistant|voice agent|ki.?telefon|ki.?assistent|sprachassistent|telefonassistent|callbot|call answering|answering service|telefonservice|telefonannahme|telefonsekretariat|virtuelles sekretariat|virtuelle rezeption/.test(textOnly);\nconst callCta = /call (us|now|today)|give us a call|call for (a )?(quote|pricing|appointment)|jetzt anrufen|rufen sie uns|rufen sie an|ruf uns an|telefonisch (erreichbar|vereinbaren|buchen)|termin (telefonisch|per telefon)|hotline/.test(textOnly);\nconst leadGen = /get a quote|request a quote|free (consultation|estimate|quote)|angebot anfordern|kostenlose[rs]? (angebot|beratung|erstberatung)|erstberatung|r(ü|ue)ckruf|jetzt anfragen|unverbindliche anfrage|anfrage stellen|kontaktformular/.test(textOnly);\nconst appointmentDriven = /(^|[^a-z])termin|sprechstunde|besichtigung|beratungsgespr(ä|ae)ch|appointment|consultation|viewing/.test(textOnly);\nconst emergency = /notdienst|notfall|notruf|bereitschaftsdienst|emergency|after.?hours|out of hours|24[/ -]?7|rund um die uhr|24 stunden|24h/.test(textOnly);\nconst claims247 = /24[/ -]?7|rund um die uhr|24 stunden|24h|24 hours/.test(textOnly);\nconst multiLocation = /unsere standorte|standorte|filialen|niederlassungen|our locations|our branches/.test(textOnly);\n\nconst ROLE = /rezeptionist|empfangsmitarbeiter|empfangskraft|empfangsdame|medizinische[rn]? fachangestellte|zahnmedizinische[rn]? fachangestellte|zfa|mfa|b(ü|ue)rokraft|sekret(ä|ae)r|kundenservice|kundenberater|telefonist|callcenter|call center|terminvergabe|terminkoordination|rechtsanwaltsfachangestellte|front desk|receptionist|customer service|appointment setter|office manager|verwaltungsassistent/;\nconst OPEN = /stellenangebot|stellenanzeige|wir suchen|ab sofort|gesucht|jetzt bewerben|[(]m[/]w[/]d[)]|[(]w[/]m[/]d[)]|[(]d[/]m[/]w[)]|we.?re hiring|open position|apply now|join our team/;\nlet hiringRole = '';\nlet hiringEvidence = '';\nconst rm = ROLE.exec(careersText);\nif (rm && OPEN.test(careersText)) {\n  hiringRole = rm[0];\n  const s0 = Math.max(0, rm.index - 60);\n  hiringEvidence = careersText.slice(s0, rm.index + 80).replace(/[ ]+/g, ' ').trim();\n}\n\nreturn { json: Object.assign({}, place, {\n  emails: personal.concat(generic).slice(0, 8).join(', '),\n  personal_emails: personal.slice(0, 4).join(', '),\n  generic_emails: generic.slice(0, 4).join(', '),\n  phones_website: Object.keys(phones).slice(0, 4).join(', '),\n  online_booking: onlineBooking,\n  chat_widget: chatWidget,\n  existing_answering: existingAnswering,\n  call_cta: callCta,\n  lead_gen_cta: leadGen,\n  appointment_driven: appointmentDriven,\n  emergency_service: emergency,\n  claims_24_7: claims247,\n  multi_location: multiLocation,\n  hiring_role: hiringRole,\n  hiring_evidence: hiringEvidence\n}) };"
+      },
+      "id": "8d500f28-088d-4d13-bc84-755070e778af",
+      "name": "Extract Emails and Phones",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Scan Website (sub-workflow)\nCalled by the Lead Finder in batches of 10 businesses. Fetches homepage, team, impressum/contact and careers pages, extracts emails and signals, and returns only small results. Running this as a separate workflow stops n8n running out of memory. Do not run it on its own.",
+        "color": 4
+      },
+      "id": "53fd4ccb-3d34-429a-9ea3-15068e35bdcc",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start Scan": {
+      "main": [
+        [
+          {
+            "node": "Fetch Homepage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Homepage": {
+      "main": [
+        [
+          {
+            "node": "Find Key Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Key Pages": {
+      "main": [
+        [
+          {
+            "node": "Fetch Team Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Team Page": {
+      "main": [
+        [
+          {
+            "node": "Fetch Contact Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Contact Page": {
+      "main": [
+        [
+          {
+            "node": "Fetch Careers Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Careers Page": {
+      "main": [
+        [
+          {
+            "node": "Extract Emails and Phones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}

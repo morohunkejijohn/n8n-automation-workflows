@@ -1,0 +1,415 @@
+{
+  "name": "Inventory Low-Stock Monitor Alert and Update",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "8cbc5eaa-4467-448e-8560-b55d5aa5e7ef",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Inventory Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Inventory"
+        },
+        "options": {}
+      },
+      "id": "cdbdf014-fa46-40cc-9850-9b8d075cee87",
+      "name": "Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json[\"Quantity\"] }}",
+              "rightValue": "={{ $json[\"Min Stock Level\"] }}",
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              },
+              "id": "339125b8-6e44-425f-b2a3-d7022f683b70"
+            },
+            {
+              "leftValue": "={{ $json[\"Alert Status\"] }}",
+              "rightValue": "Alerted",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "id": "50d1f179-4a33-4fec-b26c-b1b1c2bcc601"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c7b1129f-66d3-468c-ab5e-09d822625787",
+      "name": "Filter",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_ALERT_EMAIL@example.com",
+        "subject": "=Low stock: {{ $json[\"Product Name\"] }} ({{ $json[\"Quantity\"] }} left, minimum {{ $json[\"Min Stock Level\"] }})",
+        "message": "=<h2>Low stock alert</h2><p><b>{{ $json[\"Product Name\"] }}</b> ({{ $json[\"Product ID\"] }}) has reached its reorder level.</p><table cellpadding=\"8\" style=\"border-collapse:collapse;border:1px solid #ddd\"><tr><td style=\"border:1px solid #ddd\">Current stock</td><td style=\"border:1px solid #ddd\"><b>{{ $json[\"Quantity\"] }}</b></td></tr><tr><td style=\"border:1px solid #ddd\">Minimum stock level</td><td style=\"border:1px solid #ddd\">{{ $json[\"Min Stock Level\"] }}</td></tr><tr><td style=\"border:1px solid #ddd\">Category</td><td style=\"border:1px solid #ddd\">{{ $json[\"Category\"] }}</td></tr></table><p>Reorder now, before customers start asking for something you no longer have.</p><p>Once the new stock arrives, add a row to the Restock Log sheet and the inventory updates itself.</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Inventory Monitor"
+        }
+      },
+      "id": "ad3e33ee-6602-4a4a-9ad7-dd952a3a722f",
+      "name": "Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        304
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "YOUR_GMAIL_ACCOUNT"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Inventory Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inventory"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Product ID": "={{ $(\"Filter\").item.json[\"Product ID\"] }}",
+            "Alert Status": "Alerted",
+            "Last Alert": "={{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}"
+          },
+          "matchingColumns": [
+            "Product ID"
+          ],
+          "schema": [
+            {
+              "id": "Product ID",
+              "displayName": "Product ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Alert Status",
+              "displayName": "Alert Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Last Alert",
+              "displayName": "Last Alert",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f993a6b7-abd0-449d-90db-e2fbce7c4898",
+      "name": "Google Sheets1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1200,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Inventory Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_RESTOCK_LOG_GID",
+          "mode": "list",
+          "cachedResultName": "Restock Log"
+        },
+        "event": "rowUpdate",
+        "includeInOutput": "both",
+        "options": {}
+      },
+      "id": "08c04983-db75-464d-989c-3601fb3419d0",
+      "name": "Google Sheets Trigger",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        704
+      ],
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_TRIGGER_CREDENTIAL_ID",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Inventory Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Inventory"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Product ID",
+              "lookupValue": "={{ $json[\"Product ID\"] }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "eecaeef4-7fdc-4e97-973a-0edd0b6577a6",
+      "name": "Google Sheets2",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        704
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "Product ID",
+              "value": "={{ $json[\"Product ID\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "New Quantity",
+              "value": "={{ Number($json[\"Quantity\"]) + Number($(\"Google Sheets Trigger\").item.json[\"Quantity Received\"]) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f3ff5bc8-b74d-48c6-829b-4f4a28dfb73e",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        720,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Inventory Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inventory"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Product ID": "={{ $json[\"Product ID\"] }}",
+            "Quantity": "={{ $json[\"New Quantity\"] }}",
+            "Alert Status": "OK",
+            "Last Restocked": "={{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}"
+          },
+          "matchingColumns": [
+            "Product ID"
+          ],
+          "schema": [
+            {
+              "id": "Product ID",
+              "displayName": "Product ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Quantity",
+              "displayName": "Quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Alert Status",
+              "displayName": "Alert Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Last Restocked",
+              "displayName": "Last Restocked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9e509fda-688b-4aa6-99e9-a55706b7697b",
+      "name": "Google Sheets3",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        960,
+        704
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [[{"node": "Google Sheets", "type": "main", "index": 0}]]
+    },
+    "Google Sheets": {
+      "main": [[{"node": "Filter", "type": "main", "index": 0}]]
+    },
+    "Filter": {
+      "main": [[{"node": "Gmail", "type": "main", "index": 0}]]
+    },
+    "Gmail": {
+      "main": [[{"node": "Google Sheets1", "type": "main", "index": 0}]]
+    },
+    "Google Sheets Trigger": {
+      "main": [[{"node": "Google Sheets2", "type": "main", "index": 0}]]
+    },
+    "Google Sheets2": {
+      "main": [[{"node": "Edit Fields", "type": "main", "index": 0}]]
+    },
+    "Edit Fields": {
+      "main": [[{"node": "Google Sheets3", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}

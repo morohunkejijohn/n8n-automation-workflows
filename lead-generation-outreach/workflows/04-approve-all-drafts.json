@@ -1,0 +1,155 @@
+{
+  "name": "Approve All Drafts",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1393545-3025-4402-9cbe-c6c42a86050b",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Leads"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultName": "Leads"
+        },
+        "options": {}
+      },
+      "id": "d4bb1d18-9fda-44c5-800b-ffe1cc4ee6f3",
+      "name": "Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Marks every row that is drafted and not yet approved. Skips rows with no usable email, subject or body.\nconst yes = function (v) { return /^(yes|y|ok|approved|true|1)$/i.test(String(v || '').trim()); };\nconst out = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  if (String(r.email_status || '').trim() !== 'drafted') continue;\n  if (yes(r.approved)) continue;\n  if (!String(r.place_id || '').trim()) continue;\n  if (!/^[^@ ]+@[^@ ]+[.][a-z]{2,}$/i.test(String(r.email_to || '').trim())) continue;\n  if (!String(r.email_subject || '').trim() || !String(r.email_body || '').trim()) continue;\n  out.push({ json: { place_id: r.place_id, approved: 'yes' } });\n}\nreturn out;"
+      },
+      "id": "2ba8a84c-dbb9-40fc-8b83-1039ef365735",
+      "name": "Pick Drafted Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Leads"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "place_id"
+          ],
+          "schema": [
+            {
+              "id": "place_id",
+              "displayName": "place_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "insertInNewColumn"
+        }
+      },
+      "id": "baafc8cc-456e-466d-b958-5c1e19b7f471",
+      "name": "Mark Approved = yes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Read Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Pick Drafted Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Drafted Rows": {
+      "main": [
+        [
+          {
+            "node": "Mark Approved = yes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}
